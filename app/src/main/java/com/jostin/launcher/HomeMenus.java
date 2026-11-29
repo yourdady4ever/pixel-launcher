@@ -361,7 +361,7 @@ final class HomeMenus {
     // ==================== Catálogo de widgets ====================
 
     private static final String[][] GROUPS = {
-            {"Hora y fechas", "reloj", "analogico", "hora_mundial", "calendario", "agenda", "cuenta"},
+            {"Hora y fechas", "vistazo", "reloj", "analogico", "hora_mundial", "calendario", "agenda", "cuenta"},
             {"Para ti", "pez", "saludo", "pendientes", "estudio", "jarvis", "nota"},
             {"Música y clima", "musica", "ondas", "clima"},
             {"Tu teléfono", "sistema", "bateria", "interruptores", "buscar", "atajo"},

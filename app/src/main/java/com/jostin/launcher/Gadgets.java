@@ -176,6 +176,7 @@ final class Gadgets {
             new Spec("bateria", "Batería", "Porcentaje y carga", BATT, 2, 1, 1, 1, false),
             new Spec("interruptores", "Controles", "Linterna, internet, volumen, no molestar", Widgets.TORCH, 4, 1, 2, 1, false),
             new Spec("buscar", "Buscador", "Apps y web en un toque", Icons.SEARCH, 4, 1, 2, 0.5f, false),
+            new Spec("vistazo", "Vistazo", "La fecha y lo más importante de ahorita", CAL, 4, 1, 2, 1, false),
             new Spec("nota", "Nota", "Un texto tuyo a la vista", STICKY, 2, 2, 1, 1, true),
             new Spec("texto", "Texto", "Letras decorativas, giran y se enciman", TEXT, 3, 1, 0.5f, 0.5f, true),
             new Spec("forma", "Forma", "Círculos, líneas, anillos y estrellas", Icons.SHAPES, 1, 1, 0.25f, 0.25f, true),
@@ -200,6 +201,7 @@ final class Gadgets {
                 case "analogico": g = new AnalogG(a, it); break;
                 case "hora_mundial": g = new WorldG(a, it); break;
                 case "saludo": g = new HelloG(a, it); break;
+                case "vistazo": g = new GlanceG(a, it); break;
                 case "clima": g = new WeatherG(a, it); break;
                 case "musica": g = new MusicG(a, it); break;
                 case "ondas": g = new WaveG(a, it); break;
@@ -573,6 +575,177 @@ final class Gadgets {
         @Override
         void options(List<Sheet.Item> out) {
             out.add(Sheet.item("Cambiar nombre", TEXT, () -> act.editName(item)));
+        }
+    }
+
+    // ==================== Vistazo ====================
+
+    /**
+     * Como «At a Glance»: la fecha y, abajo, lo más importante del momento: un evento que ya viene, la batería baja,
+     * lo que suena, la próxima alarma, tu siguiente evento o el clima. Todo se lee solo cuando inicio está a la vista.
+     */
+    static final class GlanceG extends Gadget {
+        private static final ExecutorService BG = Executors.newSingleThreadExecutor();
+        private static Object[] nextEv;   // {id, título, inicio, todoElDía}
+        private static long evAt;
+        private String shown = "";
+        private Runnable tapAction;
+
+        GlanceG(MainActivity a, HomeModel.Item it) {
+            super(a, it);
+        }
+
+        @Override
+        boolean glassDefault() {
+            return false;
+        }
+
+        /** La hora en el formato de tu cel (12 o 24 h). */
+        private String hm(long t) {
+            return android.text.format.DateFormat.getTimeFormat(act).format(new Date(t));
+        }
+
+        /** {texto, tipo}: lo que vale la pena decir ahorita. */
+        private String[] line() {
+            long now = System.currentTimeMillis();
+            Object[] ev = nextEv;
+            boolean allDay = ev != null && (Boolean) ev[3];
+            long begin = ev == null ? 0 : (Long) ev[2];
+            String title = ev == null ? null : ev[1] == null ? "(Sin título)" : (String) ev[1];
+            // 1. Un evento que empieza en menos de una hora (o ya empezó)
+            if (ev != null && !allDay && begin - now < 3600_000L) {
+                long min = (begin - now) / 60_000L;
+                return new String[]{title + (min <= 0 ? " · ahora" : " · en " + min + " min"), "ev"};
+            }
+            // 2. Batería baja
+            int b = PezTalk.battery();
+            boolean plug = false;
+            try {
+                Intent bi = act.registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                if (bi != null) {
+                    int lv = bi.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1), sc = bi.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+                    if (lv >= 0 && sc > 0) b = lv * 100 / sc;
+                    plug = bi.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0;
+                }
+            } catch (Exception ignored) {
+                // sin datos
+            }
+            if (b >= 0 && b <= 20 && !plug) return new String[]{"Batería " + b + "% · conéctalo", "bat"};
+            // 3. Lo que suena
+            if (Media.active() && Media.playing() && Media.title() != null && !Media.title().isEmpty()) {
+                String ar = Media.artist();
+                return new String[]{"♪ " + Media.title() + (ar == null || ar.isEmpty() ? "" : " — " + ar), "mus"};
+            }
+            // 4. Alarma en las próximas 12 horas
+            try {
+                android.app.AlarmManager am = (android.app.AlarmManager) act.getSystemService(Context.ALARM_SERVICE);
+                android.app.AlarmManager.AlarmClockInfo a = am == null ? null : am.getNextAlarmClock();
+                if (a != null && a.getTriggerTime() - now < 12 * 3600_000L) return new String[]{"Alarma " + hm(a.getTriggerTime()), "alm"};
+            } catch (Exception ignored) {
+                // nada
+            }
+            // 5. Tu siguiente evento de hoy o mañana
+            if (ev != null) {
+                Calendar c = Calendar.getInstance();
+                c.setTimeInMillis(begin);
+                int d = c.get(Calendar.DAY_OF_YEAR) - Calendar.getInstance().get(Calendar.DAY_OF_YEAR);
+                if (d == 0 || d == 1) return new String[]{title + (d == 0 ? " · hoy" : " · mañana") + (allDay ? "" : " " + hm(begin)), "ev"};
+            }
+            if (plug && b >= 0) return new String[]{"Cargando · " + b + "%", "bat"};
+            // 6. El clima
+            Weather.Now w = Weather.cached(act);
+            if (w != null) return new String[]{w.temp + "° " + Weather.describe(w.code), "cli"};
+            return new String[]{HelloG.greeting(), ""};
+        }
+
+        private static String date() {
+            String s = new SimpleDateFormat("EEEE d 'de' MMMM", MainActivity.ES).format(new Date());
+            return s.substring(0, 1).toUpperCase(MainActivity.ES) + s.substring(1);
+        }
+
+        /** El calendario se consulta en otro hilo y como mucho cada 5 minutos. */
+        private void loadEvent() {
+            if (act.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return;
+            if (System.currentTimeMillis() - evAt < 5 * 60_000L) return;
+            evAt = System.currentTimeMillis();
+            Context app = act.getApplicationContext();
+            BG.execute(() -> {
+                List<Object[]> l = AgendaG.query(app, 4);
+                Object[] pick = null;
+                long now = System.currentTimeMillis();
+                for (Object[] e : l) {
+                    // Los de todo el día que ya empezaron no cuentan como «siguiente»
+                    if ((Boolean) e[3] && (Long) e[2] < now) continue;
+                    pick = e;
+                    break;
+                }
+                final Object[] got = pick;
+                post(() -> {
+                    nextEv = got;
+                    if (started) tick();
+                });
+            });
+        }
+
+        @Override
+        void build() {
+            loadEvent();
+            String[] ln = line();
+            String d = date();
+            shown = d + "|" + ln[0];
+            LinearLayout c = col();
+            c.setGravity(Gravity.CENTER_VERTICAL);
+            TextView top = text(d, 22, ink(), Ui.DISPLAY);
+            top.setMaxLines(1);
+            top.setAutoSizeTextTypeUniformWithConfiguration(13, 24, 1, TypedValue.COMPLEX_UNIT_SP);
+            c.addView(top, new LinearLayout.LayoutParams(-1, dp(32)));
+            TextView sub = text(ln[0], 14, Ui.alpha(ink(), 0xD0), Ui.MEDIUM);
+            sub.setMaxLines(1);
+            sub.setEllipsize(TextUtils.TruncateAt.END);
+            c.addView(sub);
+            addView(c, new LayoutParams(-1, -1));
+            final String kind = ln[1];
+            final Object[] ev = nextEv;
+            setOnClickListener(v -> {
+                tapSound(v);
+                try {
+                    if ("ev".equals(kind) && ev != null) {
+                        act.startActivity(new Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, (Long) ev[0])));
+                    } else if ("mus".equals(kind)) {
+                        Media.open(act);
+                    } else if ("alm".equals(kind)) {
+                        act.startActivity(new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS));
+                    } else if ("bat".equals(kind)) {
+                        act.startActivity(new Intent(Intent.ACTION_POWER_USAGE_SUMMARY));
+                    }
+                } catch (Exception ignored) {
+                    // no hay app para abrirlo
+                }
+            });
+        }
+
+        @Override
+        void start() {
+            super.start();
+            tick();
+        }
+
+        @Override
+        void tick() {
+            loadEvent();
+            if (!(date() + "|" + line()[0]).equals(shown)) rebuild();
+        }
+
+        @Override
+        void onMedia() {
+            tick();
+        }
+
+        @Override
+        void options(List<Sheet.Item> out) {
+            if (act.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+                out.add(Sheet.item("Mostrar mis eventos", CAL, () -> act.requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, MainActivity.REQ_CAL)));
+            }
         }
     }
 

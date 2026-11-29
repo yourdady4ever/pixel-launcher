@@ -681,7 +681,7 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
         }
         if (req == REQ_CAL) {
             home.forEachGadget(g -> {
-                if (g instanceof Gadgets.AgendaG) g.rebuild();
+                if (g instanceof Gadgets.AgendaG || g instanceof Gadgets.GlanceG) g.rebuild();
             });
         }
     }
