@@ -85,6 +85,9 @@ class Backdrop extends View implements SensorEventListener {
         scene = Scenes.create(0);
         smallScene = Scenes.create(0);
         grainPaint.setShader(new BitmapShader(grain(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+        // El fondo vive en su propia capa: solo se vuelve a pintar cuando él cambia. Así, mientras se anima
+        // el cajón o una hoja, los cuadros intermedios reusan la capa en vez de repintar ~11 capas a pantalla completa.
+        setLayerType(LAYER_TYPE_HARDWARE, null);
     }
 
     void setListener(Listener l) {
@@ -309,7 +312,9 @@ class Backdrop extends View implements SensorEventListener {
     private void schedule() {
         if (ticking) return;
         ticking = true;
-        postOnAnimationDelayed(tick, MainActivity.idle() ? 55 : smooth && !eco ? 14 : 31);
+        // 30 cuadros por segundo le sobran a un fondo que se mueve despacio y dejan libre a la gráfica
+        // para lo que sí tocas (antes iba a 60 y competía con las animaciones de inicio)
+        postOnAnimationDelayed(tick, MainActivity.idle() ? 55 : smooth && !eco ? 30 : 46);
     }
 
     private boolean needsFrames() {
