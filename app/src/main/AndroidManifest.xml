@@ -237,6 +237,20 @@
             </intent-filter>
         </service>
 
+        <!-- «Agregar a pantalla de inicio» desde otras apps (atajos y widgets); siempre pregunta -->
+        <activity
+            android:name=".PinActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+            </intent-filter>
+        </activity>
+
         <!-- jostinos://pez?k=CLAVE desde la página del pez (siempre pregunta antes de guardar) -->
         <activity
             android:name=".PezLinkActivity"

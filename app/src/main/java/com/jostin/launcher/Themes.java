@@ -189,6 +189,8 @@ final class Themes {
                 }
                 if (ok.length() == 0) continue;
                 it.put("apps", ok);
+            } else if (it.type.equals("pin")) {
+                if (Pins.find(c, it.str("pkg", ""), it.str("sid", ""), it.data.optLong("user", 0)) == null) continue;
             } else if (Gadgets.spec(it.type) == null) {
                 continue;
             }

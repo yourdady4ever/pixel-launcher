@@ -73,6 +73,7 @@ final class HomeMenus {
         } else {
             Gadgets.Spec s = Gadgets.spec(it.type);
             if (s != null) title = s.name;
+            if (it.type.equals("pin")) title = it.str("label", "Atajo");
             if (v instanceof Gadgets.Gadget) ((Gadgets.Gadget) v).options(list);
         }
         if (!it.locked && !Prefs.homeLocked(a)) {

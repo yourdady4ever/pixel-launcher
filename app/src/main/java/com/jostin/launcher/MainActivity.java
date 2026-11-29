@@ -499,6 +499,8 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
     @Override
     protected void onStart() {
         super.onStart();
+        // Un atajo o widget que otra app pidió poner en inicio
+        if (Pins.pending != null) handler.post(this::consumePin);
         SystemWall.setVisible(this, true);
         backdrop.setAnimated(Prefs.animated(this));
         backdrop.setParallax(Prefs.parallax(this) && Prefs.motion(this) < 2);
@@ -555,6 +557,10 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (Pins.pending != null) {
+            handler.post(this::consumePin);
+            return;
+        }
         if (handleDemo(intent)) return;
         // Botón de inicio estando en inicio: cerrar lo que esté abierto
         if (Sheet.dismissTop(this)) return;
@@ -709,6 +715,8 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
                 return new Gadgets.FolderIcon(this, it);
             case "aw":
                 return new AppWidgets.Frame(this, it);
+            case "pin":
+                return new Pins.Icon(this, it);
             default:
                 return Gadgets.create(this, it);
         }
@@ -1244,6 +1252,25 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
             }
         }
         placeWidget(id);
+    }
+
+    /** Otra app pidió «Agregar a pantalla de inicio» y aceptaste: aquí se coloca el atajo o el widget. */
+    void consumePin() {
+        Pins.Pending p = Pins.pending;
+        if (p == null || home == null) return;
+        Pins.pending = null;
+        if (drawerOpen) closeDrawer();
+        if (p.widgetId >= 0) {
+            placeWidget(p.widgetId);
+            return;
+        }
+        HomeModel.Item it = home.place("pin", 1, 1, x -> {
+            x.put("pkg", p.pkg);
+            x.put("sid", p.id);
+            x.put("label", p.label);
+            x.put("user", p.user);
+        });
+        Sheet.pill(this, backdrop, it == null ? "No hay espacio en inicio para ese atajo" : "Listo, «" + p.label + "» ya está en inicio");
     }
 
     /** Paso 3: ponerlo en inicio. */

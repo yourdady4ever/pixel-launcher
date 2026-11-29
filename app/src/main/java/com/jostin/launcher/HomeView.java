@@ -617,7 +617,7 @@ class HomeView extends FrameLayout {
     }
 
     boolean resizable(HomeModel.Item it) {
-        if (it.type.equals("app") || it.type.equals("folder")) return false;
+        if (it.type.equals("app") || it.type.equals("folder") || it.type.equals("pin")) return false;
         if (it.type.equals("aw")) return AppWidgets.resizable(act, it.num("id", -1));
         return true;
     }
