@@ -499,43 +499,64 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
     @Override
     protected void onStart() {
         super.onStart();
+        shown = true;
+        startGen++;
         // Un atajo o widget que otra app pidió poner en inicio
         if (Pins.pending != null) handler.post(this::consumePin);
+        // Lo que hace falta para pintar el primer cuadro va ya; lo demás se reparte en los siguientes
+        // instantes para que volver a inicio no se trabe (antes todo junto tardaba ~50–70 ms).
         SystemWall.setVisible(this, true);
         backdrop.setAnimated(Prefs.animated(this));
         backdrop.setParallax(Prefs.parallax(this) && Prefs.motion(this) < 2);
         backdrop.setSmooth(Prefs.smooth(this));
         backdrop.setRunning(true);
         Ui.setLightBars(this, Theme.wallLight && !drawerOpen);
-        AppWidgets.start(this);
-        home.start();
-        refreshDock();
-        Media.addListener(this, this);
-        handler.removeCallbacks(ticker);
-        handler.post(ticker);
-        handler.removeCallbacks(stable);
-        handler.postDelayed(stable, 8000);
-        AppUsage.kick(this);
+        Bitacora.screen = drawerOpen ? "cajón" : "inicio";
+        later(40, () -> AppWidgets.start(this));
+        later(70, () -> home.start());
+        later(110, this::refreshDock);
+        later(150, () -> {
+            Media.addListener(this, this);
+            handler.removeCallbacks(ticker);
+            handler.post(ticker);
+            handler.removeCallbacks(stable);
+            handler.postDelayed(stable, 8000);
+            Bitacora.watch(true);
+        });
+        later(220, () -> {
+            AppUsage.kick(this);
+            Weather.refresh(this, false, n -> {
+                home.tick();
+            });
+        });
         if (AppUsage.notice != null) {
             String n = AppUsage.notice;
             AppUsage.notice = null;
             handler.postDelayed(() -> Sheet.pill(this, backdrop, n), 900);
         }
-        Bitacora.screen = drawerOpen ? "cajón" : "inicio";
-        Bitacora.watch(true);
         // Una vez al día, en silencio, revisa si hay versión nueva
         handler.postDelayed(() -> Updater.daily(this), 6000);
-        Weather.refresh(this, false, n -> {
-            home.tick();
-        });
         // La entrada animada solo al arrancar: al volver de una app, inicio ya está ahí al instante
         if (!entered && !drawerOpen && !home.editing) playEntrance();
         entered = true;
     }
 
+    /** Entre onStart y onStop: lo que se dejó para después no corre si ya te fuiste. */
+    private boolean shown;
+    private int startGen;
+
+    private void later(long ms, Runnable r) {
+        final int gen = startGen;
+        handler.postDelayed(() -> {
+            // Solo si sigues en inicio y es el mismo regreso (no uno anterior que quedó pendiente)
+            if (shown && gen == startGen) r.run();
+        }, ms);
+    }
+
     @Override
     protected void onStop() {
         super.onStop();
+        shown = false;
         SystemWall.setVisible(this, false);
         Bitacora.watch(false);
         backdrop.setRunning(false);
