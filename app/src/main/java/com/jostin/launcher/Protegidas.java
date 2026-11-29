@@ -19,6 +19,8 @@ final class Protegidas {
 
     private static final Set<String> FIJAS = new HashSet<>(Arrays.asList(
             Shizu.PKG,
+            // Spin by OXXO: su paquete no dice «spin» (confirmado en el teléfono: maneja spin:// y spinbyoxxo.com.mx)
+            "com.pagopopmobile",
             "com.google.android.gms",
             "com.google.android.gsf",
             "com.android.vending",
