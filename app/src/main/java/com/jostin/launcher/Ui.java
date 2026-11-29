@@ -169,7 +169,7 @@ final class Ui {
         float d = v.getResources().getDisplayMetrics().density;
         v.setAlpha(0f);
         v.setTranslationY(fromDp * d);
-        v.animate().alpha(1f).translationY(0).setStartDelay(60L + index * 45L).setDuration(480)
+        v.animate().alpha(1f).translationY(0).setStartDelay(15L + index * 18L).setDuration(240)
                 .setInterpolator(new DecelerateInterpolator(2.2f)).start();
     }
 }

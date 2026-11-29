@@ -365,7 +365,7 @@ final class Sheet {
         dim.setAlpha(0f);
         dim.animate().alpha(1f).setDuration(240).start();
         card.setTranslationY(Ui.dp(a, 600));
-        card.animate().translationY(0).setDuration(440).setInterpolator(new DecelerateInterpolator(2.6f)).start();
+        card.animate().translationY(0).setDuration(260).setInterpolator(new DecelerateInterpolator(2.6f)).start();
     }
 
     /** Arrastrar la parte de arriba de la hoja hacia abajo la cierra. */

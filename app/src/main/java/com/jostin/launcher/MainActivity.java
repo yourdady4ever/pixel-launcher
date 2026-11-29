@@ -528,7 +528,9 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
         Weather.refresh(this, false, n -> {
             home.tick();
         });
-        if (!drawerOpen && !home.editing) playEntrance();
+        // La entrada animada solo al arrancar: al volver de una app, inicio ya está ahí al instante
+        if (!entered && !drawerOpen && !home.editing) playEntrance();
+        entered = true;
     }
 
     @Override
@@ -685,6 +687,8 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
             });
         }
     }
+
+    private boolean entered;
 
     private void playEntrance() {
         if (Prefs.motion(this) == 3) return;

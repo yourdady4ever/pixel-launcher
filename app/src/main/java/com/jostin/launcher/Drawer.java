@@ -434,9 +434,10 @@ class Drawer extends FrameLayout {
         AnimationSet an = new AnimationSet(true);
         an.addAnimation(new AlphaAnimation(0f, 1f));
         an.addAnimation(new ScaleAnimation(0.75f, 1f, 0.75f, 1f, Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
-        an.setDuration(320);
+        // Corta y casi sin escalonar: antes los últimos íconos tardaban ~0.7 s en aparecer
+        an.setDuration(140);
         an.setInterpolator(new DecelerateInterpolator(2f));
-        GridLayoutAnimationController ctl = new GridLayoutAnimationController(an, 0.1f, 0.14f);
+        GridLayoutAnimationController ctl = new GridLayoutAnimationController(an, 0.02f, 0.04f);
         grid.setLayoutAnimation(ctl);
 
         grid.setOnItemClickListener((p, v, pos, id) -> choose(shown.get(pos), v));
@@ -847,9 +848,9 @@ class Drawer extends FrameLayout {
     void settle(boolean open, Runnable after) {
         float h = getHeight();
         if (open) {
-            animate().translationY(0).alpha(1f).setDuration(360).setInterpolator(new DecelerateInterpolator(2.4f)).withEndAction(after).start();
+            animate().translationY(0).alpha(1f).setDuration(220).setInterpolator(new DecelerateInterpolator(2.4f)).withEndAction(after).start();
         } else {
-            animate().translationY(h * 0.45f).alpha(0f).setDuration(240).setInterpolator(new DecelerateInterpolator(1.4f))
+            animate().translationY(h * 0.45f).alpha(0f).setDuration(180).setInterpolator(new DecelerateInterpolator(1.4f))
                     .withEndAction(() -> {
                         setVisibility(GONE);
                         reset();
