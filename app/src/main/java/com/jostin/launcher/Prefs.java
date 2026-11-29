@@ -184,6 +184,15 @@ final class Prefs {
     /** 0 deslizar, 1 desvanecer, 2 zoom, 3 cubo, 4 voltear, 5 pila, 6 profundidad, 7 paralaje. */
     static int pageAnim(Context c) { return i(c, "page_anim", 0); }
     static void setPageAnim(Context c, int v) { put(c, "page_anim", v); }
+    // Cajón de apps: columnas, tamaño de íconos (dp), nombres y orden (0 = A–Z, 1 = más usadas primero)
+    static int drawerCols(Context c) { return Math.max(3, Math.min(5, i(c, "drawer_cols", 4))); }
+    static void setDrawerCols(Context c, int v) { put(c, "drawer_cols", v); }
+    static int drawerIcon(Context c) { return Math.max(40, Math.min(72, i(c, "drawer_icon", 56))); }
+    static void setDrawerIcon(Context c, int v) { put(c, "drawer_icon", v); }
+    static boolean drawerLabels(Context c) { return b(c, "drawer_labels", true); }
+    static void setDrawerLabels(Context c, boolean on) { put(c, "drawer_labels", on); }
+    static int drawerSort(Context c) { return i(c, "drawer_sort", 0); }
+    static void setDrawerSort(Context c, int v) { put(c, "drawer_sort", v); }
     static boolean homeLabels(Context c) { return b(c, "home_labels", true); }
     static void setHomeLabels(Context c, boolean on) { put(c, "home_labels", on); }
     static boolean badges(Context c) { return b(c, "badges", true); }

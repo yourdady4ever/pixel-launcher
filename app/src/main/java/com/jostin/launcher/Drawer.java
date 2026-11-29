@@ -472,7 +472,22 @@ class Drawer extends FrameLayout {
     }
 
     /** Carga la lista (si hace falta) y la muestra. */
+    // Lo que elegiste en Personalizar > Cajón (se lee al abrir el cajón, no en cada celda)
+    private int cellIcon, sortMode;
+    private boolean cellLabels = true;
+    private java.util.Map<String, Integer> uses = java.util.Collections.emptyMap();
+
+    private void readLook() {
+        cellIcon = Ui.dp(act, Prefs.drawerIcon(act));
+        cellLabels = Prefs.drawerLabels(act);
+        sortMode = Prefs.drawerSort(act);
+        uses = sortMode == 1 ? Prefs.useCounts(act) : java.util.Collections.emptyMap();
+        int cols = Prefs.drawerCols(act);
+        if (grid.getNumColumns() != cols) grid.setNumColumns(cols);
+    }
+
     void load(boolean animate) {
+        readLook();
         apps(act, list -> {
             all.clear();
             Set<String> hidden = Prefs.hidden(act);
@@ -547,6 +562,15 @@ class Drawer extends FrameLayout {
             for (App x : all) if (x.key.contains(q)) shown.add(x);
             for (App x : work) if (x.key.contains(q)) shown.add(x);
             for (App x : priv) if (x.key.contains(q)) shown.add(x);
+        }
+        // «Más usadas primero»: solo en la lista normal; al buscar manda la coincidencia
+        if (q.isEmpty() && sortMode == 1 && !uses.isEmpty()) {
+            java.text.Collator col = java.text.Collator.getInstance(MainActivity.ES);
+            Collections.sort(shown, (x, y) -> {
+                Integer a = uses.get(x.pkg), b = uses.get(y.pkg);
+                int d = Integer.compare(b == null ? 0 : b, a == null ? 0 : a);
+                return d != 0 ? d : col.compare(x.label, y.label);
+            });
         }
         fillExtras(q, search.getText().toString().trim());
         // Espacio privado: bloqueado no se ve; para abrirlo se busca "privado", como en Pixel
@@ -992,6 +1016,14 @@ class Drawer extends FrameLayout {
                 label = (TextView) cell.getChildAt(1);
             }
             App x = shown.get(i);
+            ViewGroup.LayoutParams il = icon.getLayoutParams();
+            if (cellIcon > 0 && il.width != cellIcon) {
+                il.width = cellIcon;
+                il.height = cellIcon;
+                icon.setLayoutParams(il);
+            }
+            label.setVisibility(cellLabels ? VISIBLE : GONE);
+            cell.setContentDescription(x.label);
             label.setText(x.label);
             if (x.work()) {
                 // Sin recortar, para que no se corte el maletín de la esquina

@@ -33,7 +33,7 @@ final class Studio {
         void chooseIconPack();
     }
 
-    static final String[] TABS = {"Temas", "Fondo", "Color", "Inicio", "Íconos", "Dock", "Reloj", "Gestos", "Avisos", "Android", "Sonido"};
+    static final String[] TABS = {"Temas", "Fondo", "Color", "Inicio", "Íconos", "Dock", "Cajón", "Reloj", "Gestos", "Avisos", "Android", "Sistema", "Sonido"};
     static final int TAB_THEMES = 0, TAB_WALL = 1, TAB_HOME = 3, TAB_ICONS = 4, TAB_DOCK = 5;
     static WallStrip strip;
     private static int lastTab = 0;
@@ -77,10 +77,12 @@ final class Studio {
             case 3: home(a, h, col); break;
             case 4: icons(a, h, col); break;
             case 5: dock(a, h, col); break;
-            case 6: clock(a, h, col); break;
-            case 7: gestures(a, h, col); break;
-            case 8: notices(a, h, col); break;
-            case 9: AndroidStudio.fill(a, h, col); break;
+            case 6: drawerTab(a, h, col); break;
+            case 7: clock(a, h, col); break;
+            case 8: gestures(a, h, col); break;
+            case 9: notices(a, h, col); break;
+            case 10: AndroidStudio.fill(a, h, col, 0); break;
+            case 11: AndroidStudio.fill(a, h, col, 1); break;
             default: sound(a, h, col); break;
         }
         body.addView(col, new FrameLayout.LayoutParams(-1, -2));
@@ -440,6 +442,25 @@ final class Studio {
 
     // ---------- Sonido y batería ----------
 
+    // ---------- Cajón ----------
+
+    private static void drawerTab(Activity a, Host h, LinearLayout col) {
+        col.addView(Ctl.section(a, "Columnas"));
+        col.addView(Ctl.chips(a, new String[]{"3", "4", "5"}, Prefs.drawerCols(a) - 3, v -> Prefs.setDrawerCols(a, v + 3)));
+        col.addView(Ctl.section(a, "Íconos"));
+        col.addView(Ctl.slider(a, "Tamaño", 40, 72, Prefs.drawerIcon(a), "", (v, done) -> {
+            if (done) Prefs.setDrawerIcon(a, v);
+        }));
+        col.addView(Ctl.toggle(a, "Nombres de las apps", "Sin nombres caben más y se ve más limpio.", Prefs.drawerLabels(a), v -> Prefs.setDrawerLabels(a, v)));
+        col.addView(Ctl.section(a, "Orden"));
+        col.addView(Ctl.chips(a, new String[]{"A–Z", "Más usadas primero"}, Prefs.drawerSort(a), v -> Prefs.setDrawerSort(a, v)));
+        col.addView(Ctl.toggle(a, "Sugerencias arriba", "Tus apps de siempre, en la primera fila.", Prefs.drawerSuggest(a), v -> Prefs.setDrawerSuggest(a, v)));
+        TextView t = Ui.text(a, "Los cambios se ven la próxima vez que abras el cajón. Las categorías y las apps ocultas se manejan desde el propio cajón.", 12, Ui.MUTED, Ui.REGULAR);
+        t.setLineSpacing(0, 1.2f);
+        t.setPadding(Ui.dp(a, 4), Ui.dp(a, 10), 0, 0);
+        col.addView(t);
+    }
+
     private static void sound(Activity a, Host h, LinearLayout col) {
         col.addView(Ctl.section(a, "Sonido"));
         col.addView(Ctl.toggle(a, "Sonidos", null, Prefs.sounds(a), v -> Prefs.setSounds(a, v)));
@@ -465,7 +486,7 @@ final class Studio {
                     Prefs.setAutoEco(a, v);
                     h.applyWallpaper();
                 }));
-        col.addView(Ctl.toggle(a, "Modo fluido", "Fondos a 60 cuadros por segundo. Se ve más suave y gasta un poco más.",
+        col.addView(Ctl.toggle(a, "Modo fluido", "Fondos a 30 cuadros por segundo en vez de 20. Se ve más suave y gasta un poco más.",
                 Prefs.smooth(a), v -> {
                     Prefs.setSmooth(a, v);
                     h.backdrop().setSmooth(v);

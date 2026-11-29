@@ -20,16 +20,21 @@ final class AndroidStudio {
         return t;
     }
 
-    static void fill(Activity a, Studio.Host h, LinearLayout col) {
+    /** part 0 = «Android» (colores, poderes y botones del panel); part 1 = «Sistema» (Shizuku, funciones, colores exactos y panel propio). */
+    static void fill(Activity a, Studio.Host h, LinearLayout target, int part) {
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout sysCol = new LinearLayout(a);
+        sysCol.setOrientation(LinearLayout.VERTICAL);
         // ---------- Shizuku ----------
-        col.addView(Ctl.section(a, "Shizuku"));
+        sysCol.addView(Ctl.section(a, "Shizuku"));
         TextView shz = note(a, "");
-        col.addView(shz);
+        sysCol.addView(shz);
         View ask = Ctl.action(a, Icons.CHECK, "Conectar con Shizuku", null, v -> {
             String m = Shizu.pedir(a);
             if (m != null) Sheet.pill(a, h.backdrop(), m);
         });
-        col.addView(ask);
+        sysCol.addView(ask);
         // Funciones de sistema: solo existen con Shizuku listo
         LinearLayout sys = new LinearLayout(a);
         sys.setOrientation(LinearLayout.VERTICAL);
@@ -38,7 +43,7 @@ final class AndroidStudio {
         sys.addView(Ctl.action(a, Icons.HISTORY, "Apps poco usadas", "Congelar o quitar", v -> SistemaActivity.open(a, SistemaActivity.POCO)));
         sys.addView(Ctl.action(a, Icons.BOX, "Congeladas", "Regresarlas", v -> SistemaActivity.open(a, SistemaActivity.CONGELADAS)));
         sys.addView(Ctl.action(a, Icons.GRID, "Memoria RAM", "Top 15", v -> SistemaActivity.open(a, SistemaActivity.RAM)));
-        col.addView(sys);
+        sysCol.addView(sys);
         LinearLayout exact = exactColors(a, h);
         Runnable paint = () -> {
             Shizu.Estado e = Shizu.estado(a);
@@ -98,7 +103,7 @@ final class AndroidStudio {
             Prefs.setAndroidStyle(a, v);
             SystemWall.sync(a);
         }));
-        col.addView(exact);
+        sysCol.addView(exact);
 
         // ---------- Botones ----------
         // Poderes extra con el mismo permiso de arriba; todo se puede deshacer
@@ -141,7 +146,7 @@ final class AndroidStudio {
             }
         }
         col.addView(note(a, "Wi-Fi, Bluetooth y Modo avión se prenden y apagan con Shizuku; sin Shizuku abren el ajuste de Android. Limpiar abre la lista para confirmar."));
-        ownPanel(a, h, col);
+        ownPanel(a, h, sysCol);
         if (PanelQs.canWrite(a)) {
             col.addView(Ctl.action(a, Icons.SWAP, "Acomodar el panel solo", "Cambiar los de Google", v -> Sheet.show(a, h.backdrop(),
                     "¿Cambiar Internet, Bluetooth y Modo avión por los de Jostin? Se guarda cómo estaba.",
@@ -154,6 +159,7 @@ final class AndroidStudio {
                 bg(a, h, () -> PanelQs.restore(a), "Listo, quedó como estaba", "No pude regresarlo");
             }));
         }
+        target.addView(part == 1 ? sysCol : col, new LinearLayout.LayoutParams(-1, -2));
     }
 
     /** Colores exactos con FabricatedOverlay: elegir, ver cómo quedan, aplicar o regresar. */
