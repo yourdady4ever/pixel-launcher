@@ -619,13 +619,15 @@ final class Gadgets {
             }
             // 2. Batería baja
             int b = PezTalk.battery();
-            boolean plug = false;
+            boolean plug = false, wireless = false;
             try {
                 Intent bi = act.registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
                 if (bi != null) {
                     int lv = bi.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1), sc = bi.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
                     if (lv >= 0 && sc > 0) b = lv * 100 / sc;
-                    plug = bi.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0;
+                    int how = bi.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0);
+                    plug = how != 0;
+                    wireless = how == android.os.BatteryManager.BATTERY_PLUGGED_WIRELESS;
                 }
             } catch (Exception ignored) {
                 // sin datos
@@ -651,7 +653,7 @@ final class Gadgets {
                 int d = c.get(Calendar.DAY_OF_YEAR) - Calendar.getInstance().get(Calendar.DAY_OF_YEAR);
                 if (d == 0 || d == 1) return new String[]{title + (d == 0 ? " · hoy" : " · mañana") + (allDay ? "" : " " + hm(begin)), "ev"};
             }
-            if (plug && b >= 0) return new String[]{"Cargando · " + b + "%", "bat"};
+            if (plug && b >= 0) return new String[]{(wireless ? "Cargando sin cable · " : "Cargando · ") + b + "%", "bat"};
             // 6. El clima
             Weather.Now w = Weather.cached(act);
             if (w != null) return new String[]{w.temp + "° " + Weather.describe(w.code), "cli"};
