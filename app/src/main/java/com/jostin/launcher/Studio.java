@@ -2,6 +2,7 @@ package com.jostin.launcher;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.os.Build;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -488,7 +489,13 @@ final class Studio {
         col.addView(gap3, new LinearLayout.LayoutParams(1, Ui.dp(a, 8)));
         col.addView(Ctl.action(a, Icons.HOME, "Pantalla de inicio del teléfono", null, v -> {
             try {
-                a.startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+                // Si Jostin todavía no es tu launcher, Android pregunta directo; si ya lo es, abre el ajuste
+                android.app.role.RoleManager rm = Build.VERSION.SDK_INT >= 29 ? a.getSystemService(android.app.role.RoleManager.class) : null;
+                if (rm != null && rm.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) && !rm.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) {
+                    a.startActivityForResult(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME), 9107);
+                } else {
+                    a.startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+                }
             } catch (Exception ignored) {
                 // nada
             }

@@ -120,6 +120,7 @@ final class Pins {
             if (d != null) icon.setImageDrawable(d);
             else IconEngine.bind(icon, pkg);
             label.setText(item.str("label", "Atajo"));
+            setContentDescription(item.str("label", "Atajo"));
             label.setVisibility(Prefs.homeLabels(c) ? VISIBLE : GONE);
             boolean light = Theme.wallLight;
             label.setTextColor(light ? 0xFF16171A : 0xFFF5F6F8);

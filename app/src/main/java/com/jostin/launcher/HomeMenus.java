@@ -153,8 +153,50 @@ final class HomeMenus {
     }
 
     /** Atajos de la app (los que salen al mantener presionado su ícono en cualquier launcher). */
-    static List<Sheet.Item> shortcutItems(MainActivity a, String pkg) {
+    /** Las notificaciones que esa app tiene ahorita (hasta 2), para abrirlas desde su menú como en el launcher de fábrica. */
+    static List<Sheet.Item> notifItems(MainActivity a, String pkg) {
         List<Sheet.Item> out = new ArrayList<>();
+        NotifService svc = NotifService.instance;
+        if (svc == null) return out;
+        android.service.notification.StatusBarNotification[] all;
+        try {
+            all = svc.getActiveNotifications();
+        } catch (Exception e) {
+            return out;
+        }
+        if (all == null) return out;
+        java.util.Arrays.sort(all, (x, y) -> Long.compare(y.getPostTime(), x.getPostTime()));
+        for (android.service.notification.StatusBarNotification n : all) {
+            if (out.size() >= 2) break;
+            android.app.Notification no = n.getNotification();
+            if (!pkg.equals(n.getPackageName()) || n.isOngoing() || (no.flags & android.app.Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+            CharSequence title = no.extras.getCharSequence(android.app.Notification.EXTRA_TITLE), text = no.extras.getCharSequence(android.app.Notification.EXTRA_TEXT);
+            String label = (title == null ? "" : title.toString()) + (text == null ? "" : (title == null ? "" : ": ") + text);
+            label = label.replace('\n', ' ').trim();
+            if (label.isEmpty()) continue;
+            if (label.length() > 60) label = label.substring(0, 59) + "…";
+            out.add(Sheet.item("🔔 " + label, Icons.INFO, () -> {
+                try {
+                    android.app.PendingIntent pi = no.contentIntent;
+                    if (pi != null) {
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            pi.send(a, 0, null, null, null, null, android.app.ActivityOptions.makeBasic()
+                                    .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle());
+                        } else {
+                            pi.send();
+                        }
+                    }
+                    if ((no.flags & android.app.Notification.FLAG_AUTO_CANCEL) != 0 && NotifService.instance != null) NotifService.instance.cancelNotification(n.getKey());
+                } catch (Exception e) {
+                    Sheet.pill(a, a.backdrop(), "Esa notificación ya no se puede abrir");
+                }
+            }));
+        }
+        return out;
+    }
+
+    static List<Sheet.Item> shortcutItems(MainActivity a, String pkg) {
+        List<Sheet.Item> out = new ArrayList<>(notifItems(a, pkg));
         LauncherApps la = (LauncherApps) a.getSystemService(Context.LAUNCHER_APPS_SERVICE);
         try {
             // Android solo los da al launcher que está puesto como predeterminado

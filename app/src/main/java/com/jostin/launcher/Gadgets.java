@@ -3433,6 +3433,8 @@ final class Gadgets {
             Context c = getContext();
             IconEngine.bind(icon, pkg);
             label.setText(IconEngine.label(c, pkg));
+            // Para lectores de pantalla (TalkBack), aunque los nombres estén escondidos
+            setContentDescription(IconEngine.label(c, pkg));
             label.setVisibility(Prefs.homeLabels(c) ? VISIBLE : GONE);
             boolean light = Theme.wallLight;
             label.setTextColor(light ? 0xFF16171A : 0xFFF5F6F8);
