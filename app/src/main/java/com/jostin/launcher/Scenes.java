@@ -81,7 +81,6 @@ final class Scenes {
 
     static final class Waves extends Scene {
         private final boolean day;
-        private final Path path = new Path();
         private final Paint crest = new Paint(Paint.ANTI_ALIAS_FLAG);
         private LinearGradient sky;
         private final LinearGradient[] fills = new LinearGradient[LAYERS];
@@ -111,33 +110,57 @@ final class Scenes {
             crest.setStrokeWidth(w > 300 ? Math.max(1f, w / 380f) : w / 380f);
         }
 
+        // Cada ola se dibuja como una tira de triángulos y su orilla como líneas: la gráfica lo hace directo.
+        // Antes eran 12 trazos grandes por cuadro que se rasterizaban uno por uno (lo más pesado de inicio).
+        private static final int STEPS = 48;
+        private final float[] strip = new float[(STEPS + 1) * 4];
+        private final float[] rim = new float[STEPS * 4];
+        private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+
         @Override
         void draw(Canvas c, float t) {
             paint.setShader(sky);
             c.drawRect(0, 0, w, h, paint);
-            int steps = 48;
+            edge.setStyle(Paint.Style.STROKE);
+            edge.setStrokeCap(Paint.Cap.ROUND);
+            edge.setStrokeWidth(Math.max(1.5f, w / 600f));
             for (int i = 0; i < LAYERS; i++) {
                 float base = h * (0.42f + 0.09f * i);
                 float amp1 = h * (0.05f - i * 0.003f), amp2 = h * 0.02f;
                 float k1 = (float) (Math.PI * 2 / (w * (1.6f - i * 0.12f)));
                 float k2 = (float) (Math.PI * 2 / (w * 0.7f));
                 float s1 = 0.18f + i * 0.04f, s2 = 0.11f + i * 0.03f;
-                path.reset();
-                path.moveTo(0, h);
-                for (int s = 0; s <= steps; s++) {
-                    float x = w * s / (float) steps;
-                    path.lineTo(x, base + amp1 * (float) Math.sin(k1 * x + t * s1 + i * 1.9f)
-                            + amp2 * (float) Math.sin(k2 * x - t * s2 + i));
+                float px = 0, py = 0;
+                for (int s = 0; s <= STEPS; s++) {
+                    float x = w * s / (float) STEPS;
+                    float y = base + amp1 * (float) Math.sin(k1 * x + t * s1 + i * 1.9f)
+                            + amp2 * (float) Math.sin(k2 * x - t * s2 + i);
+                    int k = s * 4;
+                    strip[k] = x;
+                    strip[k + 1] = y;
+                    strip[k + 2] = x;
+                    strip[k + 3] = h;
+                    if (s > 0) {
+                        int r = (s - 1) * 4;
+                        rim[r] = px;
+                        rim[r + 1] = py;
+                        rim[r + 2] = x;
+                        rim[r + 3] = y;
+                    }
+                    px = x;
+                    py = y;
                 }
-                path.lineTo(w, h);
-                path.close();
                 paint.setShader(fills[i]);
-                c.drawPath(path, paint);
+                // Las coordenadas de textura son las mismas que las de pantalla, para que el degradado caiga igual
+                c.drawVertices(Canvas.VertexMode.TRIANGLE_STRIP, strip.length, strip, 0, strip, 0, null, 0, null, 0, 0, paint);
+                // Una línea suave del mismo color tapa el dentado de la orilla
+                edge.setShader(fills[i]);
+                c.drawLines(rim, edge);
                 // Luz que recorre la cresta
                 mx.setTranslate((float) ((Math.sin(t * 0.12f + i * 1.3f) * 0.5 + 0.5) * w), 0);
                 rims[i].setLocalMatrix(mx);
                 crest.setShader(rims[i]);
-                c.drawPath(path, crest);
+                c.drawLines(rim, crest);
             }
             paint.setShader(null);
         }
