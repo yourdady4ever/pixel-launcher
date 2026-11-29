@@ -40,29 +40,122 @@ final class Studio {
 
     private Studio() {}
 
+    private static final String[] TAB_SUB = {"Cambia todo de un toque", "Escenas, fotos y partículas", "Acento y vidrio",
+            "Acomodo, transición y respaldo", "Estilo, forma y tamaño", "Apps fijas y sugerencias", "Columnas, tamaño y orden",
+            "Estilo, letra y posición", "Deslizar y doble toque", "Puntos y permisos", "Colores y botones del panel",
+            "Shizuku, limpiar y tu panel", "Sonidos, vibración y animaciones"};
+    private static final Icons.Shape[] TAB_ICON = {Icons.SPARK, Icons.IMAGE, Icons.SHAPES, Icons.HOME, Icons.GRID, Icons.BOX, Icons.SEARCH,
+            Icons.HISTORY, Icons.FOCUS, Icons.INFO, Icons.GEAR, Icons.WORK, Icons.SOUND};
+
+    /** tab < 0 abre el índice (tarjetas de todas las secciones); tab >= 0 abre esa sección directo. */
     static void show(Activity a, Host h, int tab) {
-        if (tab >= 0) lastTab = tab;
         LinearLayout header = new LinearLayout(a);
         header.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout top = new LinearLayout(a);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView back = Ui.text(a, "‹ Todo", 14, Theme.accent, Ui.MEDIUM);
+        back.setPadding(Ui.dp(a, 8), Ui.dp(a, 4), Ui.dp(a, 14), Ui.dp(a, 4));
+        top.addView(back);
         TextView title = Ui.text(a, "PERSONALIZAR", 15, Ui.TEXT, Ui.DISPLAY);
         title.setLetterSpacing(0.25f);
-        title.setPadding(Ui.dp(a, 8), 0, 0, Ui.dp(a, 12));
-        header.addView(title);
+        title.setPadding(Ui.dp(a, 8), 0, 0, 0);
+        top.addView(title);
+        top.setPadding(0, 0, 0, Ui.dp(a, 12));
+        header.addView(top);
 
         FrameLayout body = new FrameLayout(a);
-        View tabs = Ctl.chips(a, TABS, lastTab, t -> {
-            lastTab = t;
-            fill(a, h, body, t, true);
-        });
-        header.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
+        FrameLayout tabsBox = new FrameLayout(a);
+        header.addView(tabsBox, new LinearLayout.LayoutParams(-1, -2));
         View line = new View(a);
         line.setBackgroundColor(Ui.LINE);
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, 1);
         ll.topMargin = Ui.dp(a, 12);
         header.addView(line, ll);
 
-        fill(a, h, body, lastTab, false);
+        // Abre una sección: arriba quedan sus pestañas para saltar a otra sin regresar
+        final Runnable[] toHub = new Runnable[1];
+        final Ctl.IntListener open = new Ctl.IntListener() {
+            @Override
+            public void on(int t) {
+                lastTab = t;
+                tabsBox.removeAllViews();
+                tabsBox.addView(Ctl.chips(a, TABS, t, x -> {
+                    lastTab = x;
+                    fill(a, h, body, x, true);
+                }));
+                tabsBox.setVisibility(View.VISIBLE);
+                back.setVisibility(View.VISIBLE);
+                title.setText(TABS[t].toUpperCase(MainActivity.ES));
+                fill(a, h, body, t, true);
+            }
+        };
+        toHub[0] = () -> {
+            tabsBox.setVisibility(View.GONE);
+            back.setVisibility(View.GONE);
+            title.setText("PERSONALIZAR");
+            hub(a, body, open);
+        };
+        back.setOnClickListener(v -> {
+            Sound.play(v, Sound.TAP);
+            toHub[0].run();
+        });
+        if (tab >= 0) open.on(tab);
+        else toHub[0].run();
         Sheet.panel(a, h.backdrop(), header, body, 0.52f, 0x1F000000);
+    }
+
+    /** El índice: una tarjeta por sección, con su ícono y qué se cambia ahí. */
+    private static void hub(Activity a, FrameLayout body, Ctl.IntListener open) {
+        body.removeAllViews();
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 10));
+        int gap = Ui.dp(a, 10);
+        LinearLayout row = null;
+        for (int i = 0; i < TABS.length; i++) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(a);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+                rl.topMargin = i == 0 ? 0 : gap;
+                col.addView(row, rl);
+            }
+            final int k = i;
+            LinearLayout card = new LinearLayout(a);
+            card.setOrientation(LinearLayout.VERTICAL);
+            int p = Ui.dp(a, 14);
+            card.setPadding(p, p, p, p);
+            card.setBackground(Ui.outline(a, 0x14FFFFFF, 0x1AFFFFFF, 18));
+            android.widget.ImageView ic = new android.widget.ImageView(a);
+            ic.setImageDrawable(new Icons.Line(TAB_ICON[i], Theme.accent, 1.7f));
+            card.addView(ic, new LinearLayout.LayoutParams(Ui.dp(a, 26), Ui.dp(a, 26)));
+            TextView t = Ui.text(a, TABS[i], 15, Ui.TEXT, Ui.SEMIBOLD);
+            t.setPadding(0, Ui.dp(a, 10), 0, 0);
+            card.addView(t);
+            TextView sub = Ui.text(a, TAB_SUB[i], 12, Ui.MUTED, Ui.REGULAR);
+            sub.setMaxLines(2);
+            sub.setLineSpacing(0, 1.15f);
+            sub.setPadding(0, Ui.dp(a, 2), 0, 0);
+            card.addView(sub);
+            card.setContentDescription(TABS[i] + ": " + TAB_SUB[i]);
+            Ui.pressable(card);
+            card.setOnClickListener(v -> {
+                Sound.play(v, Sound.TAP);
+                open.on(k);
+            });
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1f);
+            if (i % 2 == 1) cl.leftMargin = gap;
+            row.addView(card, cl);
+        }
+        // Si quedó una tarjeta sola, un hueco del mismo ancho para que no se estire
+        if (TABS.length % 2 == 1 && row != null) {
+            View sp = new View(a);
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, 1, 1f);
+            sl.leftMargin = gap;
+            row.addView(sp, sl);
+        }
+        body.addView(col, new FrameLayout.LayoutParams(-1, -2));
+        col.setAlpha(0f);
+        col.animate().alpha(1f).setDuration(200).start();
     }
 
     private static void fill(Activity a, Host h, FrameLayout body, int tab, boolean animate) {
