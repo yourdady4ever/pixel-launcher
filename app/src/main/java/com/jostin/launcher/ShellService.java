@@ -91,6 +91,63 @@ public class ShellService extends IShell.Stub {
         }
     }
 
+    // ---------- Luces HiLight ----------
+
+    private static int[] ringIds;
+
+    private static Object lightsManager() throws Exception {
+        Object binder = Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, "lights");
+        return Class.forName("android.hardware.lights.ILightsManager$Stub").getMethod("asInterface", android.os.IBinder.class).invoke(null, binder);
+    }
+
+    /** Los segmentos del aro: las luces de color que no son de micrófono, cámara, teclado ni control de juego (tipo 10 en Pixel 11 Pro). */
+    private static int[] ring(Object lm) throws Exception {
+        if (ringIds != null) return ringIds;
+        java.util.List<?> all = (java.util.List<?>) lm.getClass().getMethod("getLights").invoke(lm);
+        java.util.List<android.hardware.lights.Light> ring = new java.util.ArrayList<>();
+        for (Object o : all) {
+            android.hardware.lights.Light l = (android.hardware.lights.Light) o;
+            if (l.getType() >= 10 && l.hasRgbControl()) ring.add(l);
+        }
+        ring.sort((a, b) -> Integer.compare(a.getOrdinal(), b.getOrdinal()));
+        int[] ids = new int[ring.size()];
+        for (int i = 0; i < ids.length; i++) ids[i] = ring.get(i).getId();
+        ringIds = ids;
+        return ids;
+    }
+
+    @Override
+    public String lights(android.os.IBinder token, int[] colors) {
+        if (android.os.Build.VERSION.SDK_INT < 31) return "sin luces";
+        try {
+            Object lm = lightsManager();
+            if (colors == null || colors.length == 0) {
+                try {
+                    lm.getClass().getMethod("closeSession", android.os.IBinder.class).invoke(lm, token);
+                } catch (java.lang.reflect.InvocationTargetException ignored) {
+                    // no había sesión
+                }
+                return "ok";
+            }
+            int[] ids = ring(lm);
+            if (ids.length == 0) return "sin luces";
+            try {
+                lm.getClass().getMethod("openSession", android.os.IBinder.class, int.class).invoke(lm, token, 0);
+            } catch (java.lang.reflect.InvocationTargetException ignored) {
+                // la sesión ya estaba abierta con este token
+            }
+            int n = Math.min(ids.length, colors.length);
+            int[] use = java.util.Arrays.copyOf(ids, n);
+            android.hardware.lights.LightState[] st = new android.hardware.lights.LightState[n];
+            for (int i = 0; i < n; i++) st[i] = new android.hardware.lights.LightState.Builder().setColor(colors[i]).build();
+            lm.getClass().getMethod("setLightStates", android.os.IBinder.class, int[].class, android.hardware.lights.LightState[].class)
+                    .invoke(lm, token, use, st);
+            return "ok " + n;
+        } catch (Throwable t) {
+            return why(t);
+        }
+    }
+
     @Override
     public String statusBar(android.os.IBinder token, int flags) {
         try {

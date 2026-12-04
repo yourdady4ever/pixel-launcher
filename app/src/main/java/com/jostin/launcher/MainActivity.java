@@ -1933,6 +1933,9 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
             refreshDock();
             // Blanco y negro en el modo estudio, si lo activaste
             Poderes.onStudy(this, on);
+            // Aro HiLight: una vuelta al empezar a estudiar y dos respiros verdes al terminar
+            if (on) HiLight.spin(this, Theme.accent, 2);
+            else HiLight.pulse(this, 0xFF3DFF7A, 2);
         }
         wasStudying = on;
     }

@@ -19,4 +19,8 @@ interface IShell {
     // El bloqueo queda amarrado a «token», que vive en el launcher: si Jostin se cierra o truena,
     // Android lo quita solo.
     String statusBar(IBinder token, int flags) = 4;
+
+    // Luces HiLight (Pixel 11 Pro): un color AARRGGBB por segmento del aro; lista vacía = apagar y soltar.
+    // La sesión queda amarrada a «token» (vive en el launcher): si Jostin se cierra, Android las apaga solo.
+    String lights(IBinder token, in int[] colors) = 5;
 }

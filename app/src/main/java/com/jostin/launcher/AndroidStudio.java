@@ -146,6 +146,7 @@ final class AndroidStudio {
             }
         }
         col.addView(note(a, "Wi-Fi, Bluetooth y Modo avión se prenden y apagan con Shizuku; sin Shizuku abren el ajuste de Android. Limpiar abre la lista para confirmar."));
+        hiLight(a, h, sysCol);
         ownPanel(a, h, sysCol);
         if (PanelQs.canWrite(a)) {
             col.addView(Ctl.action(a, Icons.SWAP, "Acomodar el panel solo", "Cambiar los de Google", v -> Sheet.show(a, h.backdrop(),
@@ -196,6 +197,23 @@ final class AndroidStudio {
             a.runOnUiThread(() -> Sheet.pill(a, h.backdrop(), err == null ? "Listo, regresé los colores de Android" : err));
         }, "jostin-colores").start()));
         return box;
+    }
+
+    /** Luces HiLight del Pixel 11 Pro: el pez y el modo estudio las usan; aquí se prueban o se apagan. */
+    static void hiLight(Activity a, Studio.Host h, LinearLayout col) {
+        if (!HiLight.supported()) return;
+        col.addView(Ctl.section(a, "Luces HiLight"));
+        col.addView(note(a, "El aro de luces de atrás respira cuando tu pez tiene hambre o está triste, y marca cuando empiezas y terminas de estudiar. "
+                + "Necesita Shizuku listo. Siempre se apagan solas."));
+        col.addView(Ctl.toggle(a, "Usar las luces HiLight", null, HiLight.enabled(a), on -> HiLight.setEnabled(a, on)));
+        col.addView(Ctl.action(a, Icons.SPARK, "Probar las luces", "Una vuelta", v -> {
+            if (!HiLight.ready(a)) {
+                Sheet.pill(a, h.backdrop(), Shizu.listo(a) ? "Primero prende «Usar las luces HiLight»" : "Falta Shizuku listo");
+                return;
+            }
+            HiLight.spin(a, Theme.accent, 3);
+            Sheet.pill(a, h.backdrop(), "Voltea tu cel para verlas");
+        }));
     }
 
     /** Panel de notificaciones propio: apagado de fábrica, con salida de emergencia siempre visible. */
