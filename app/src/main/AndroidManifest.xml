@@ -70,6 +70,9 @@
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:allowBackup="true">
 
+        <!-- 2.0: deja medir la app con el perfilador desde adb (simpleperf); no cambia nada para quien la usa -->
+        <profileable android:shell="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

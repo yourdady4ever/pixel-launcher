@@ -46,6 +46,13 @@ class Backdrop extends View implements SensorEventListener {
     private Particles particles;
     private Bitmap small;
     private Canvas smallCanvas;
+    // 2.0: la imagen chica de los paneles de vidrio se pinta en otro hilo, en «smallBack», y al terminar se
+    // turna con «small». Así el hilo principal ya no pierde 3–6 ms cada vez que se rehace.
+    private Bitmap smallBack;
+    private Canvas smallBackCanvas;
+    private boolean smallBusy;
+    private final Object smallLock = new Object();
+    private static android.os.Handler smallWorker;
     private final WaveShader waves = new WaveShader();
     private long smallAt;
     private final Paint grainPaint = new Paint();
@@ -353,16 +360,9 @@ class Backdrop extends View implements SensorEventListener {
         // La imagen borrosa que usan los paneles de vidrio cambia muy despacio: basta rehacerla 10 veces
         // por segundo (antes en cada cuadro, y era lo que más ocupaba al hilo principal con inicio a la vista)
         long nowMs = android.os.SystemClock.uptimeMillis();
-        if (fading || smallDirty || ((moving || shifted) && nowMs - smallAt >= 100)) {
+        if ((fading || smallDirty || ((moving || shifted) && nowMs - smallAt >= 100)) && renderSmallLater()) {
             smallAt = nowMs;
-            renderSmall();
             smallDirty = false;
-            Iterator<WeakReference<View>> it = glass.iterator();
-            while (it.hasNext()) {
-                View v = it.next().get();
-                if (v == null) it.remove();
-                else if (v.isAttachedToWindow()) v.invalidate();
-            }
         }
         invalidate();
     }
@@ -406,11 +406,17 @@ class Backdrop extends View implements SensorEventListener {
         if (scene.w != sw || scene.h != sh) scene.size(sw, sh);
         if (previous != null && (previous.w != sw || previous.h != sh)) previous.size(sw, sh);
         int bw = Math.max(4, Math.round(sw * SMALL)), bh = Math.max(4, Math.round(sh * SMALL));
-        if (smallScene.w != bw || smallScene.h != bh) smallScene.size(bw, bh);
-        if (smallPrevious != null && (smallPrevious.w != bw || smallPrevious.h != bh)) smallPrevious.size(bw, bh);
+        // Las escenas chicas también las usa el hilo de la imagen chica: se cambian de tamaño con el candado puesto
+        synchronized (smallLock) {
+            if (smallScene.w != bw || smallScene.h != bh) smallScene.size(bw, bh);
+            if (smallPrevious != null && (smallPrevious.w != bw || smallPrevious.h != bh)) smallPrevious.size(bw, bh);
+        }
         if (small == null || small.getWidth() != bw || small.getHeight() != bh) {
             small = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
             smallCanvas = new Canvas(small);
+            // La de repuesto se rehace al tamaño nuevo; un dibujo en camino del tamaño viejo se tira
+            smallBack = null;
+            smallBackCanvas = null;
         }
         if (particles != null) particles.size(w, h);
     }
@@ -430,19 +436,76 @@ class Backdrop extends View implements SensorEventListener {
         return 1f - (1f - userDim) * (1f - screenDim);
     }
 
+    /** Pinta la imagen chica aquí mismo (solo al cambiar de tamaño, cuando no puede esperar). */
     private void renderSmall() {
         if (small == null) return;
-        float f = fade();
-        if (smallPrevious != null && f < 1f) {
-            smallPrevious.draw(smallCanvas, t);
-            int s = smallCanvas.saveLayerAlpha(0, 0, small.getWidth(), small.getHeight(), (int) (255 * f));
-            smallScene.draw(smallCanvas, t);
-            smallCanvas.restoreToCount(s);
-        } else {
-            smallScene.draw(smallCanvas, t);
+        synchronized (smallLock) {
+            paintSmall(smallCanvas, small.getWidth(), small.getHeight(), smallScene, smallPrevious, t, fade(), totalDim());
         }
-        float d = totalDim();
-        if (d > 0) smallCanvas.drawColor(Ui.alpha(0xFF000000, (int) (255 * d)));
+    }
+
+    private static void paintSmall(Canvas cv, int bw, int bh, Scenes.Scene sc, Scenes.Scene prev, float t, float f, float d) {
+        if (prev != null && f < 1f) {
+            prev.draw(cv, t);
+            int s = cv.saveLayerAlpha(0, 0, bw, bh, (int) (255 * f));
+            sc.draw(cv, t);
+            cv.restoreToCount(s);
+        } else {
+            sc.draw(cv, t);
+        }
+        if (d > 0) cv.drawColor(Ui.alpha(0xFF000000, (int) (255 * d)));
+    }
+
+    private static synchronized android.os.Handler smallWorker() {
+        if (smallWorker == null) {
+            android.os.HandlerThread th = new android.os.HandlerThread("JostinVidrio", android.os.Process.THREAD_PRIORITY_DISPLAY);
+            th.start();
+            smallWorker = new android.os.Handler(th.getLooper());
+        }
+        return smallWorker;
+    }
+
+    /**
+     * Pide la imagen chica nueva al otro hilo. Regresa false si todavía va una en camino (se reintenta en el
+     * siguiente cuadro). Al terminar se turna con la que se ve y se redibujan los paneles de vidrio.
+     */
+    private boolean renderSmallLater() {
+        if (small == null) return true;
+        if (smallBusy) return false;
+        int bw = small.getWidth(), bh = small.getHeight();
+        if (smallBack == null) {
+            smallBack = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+            smallBackCanvas = new Canvas(smallBack);
+        }
+        final Bitmap dst = smallBack;
+        final Canvas cv = smallBackCanvas;
+        final Scenes.Scene sc = smallScene, prev = smallPrevious;
+        final float tt = t, f = fade(), d = totalDim();
+        smallBusy = true;
+        smallWorker().post(() -> {
+            try {
+                synchronized (smallLock) {
+                    paintSmall(cv, bw, bh, sc, prev, tt, f, d);
+                }
+            } catch (Throwable e) {
+                Bitacora.error("imagen del vidrio", e);
+            }
+            post(() -> {
+                smallBusy = false;
+                // Si cambió el tamaño mientras se pintaba, esta ya no sirve
+                if (dst != smallBack) {
+                    if (smallDirty) kick();
+                    return;
+                }
+                smallBack = small;
+                smallBackCanvas = smallCanvas;
+                small = dst;
+                smallCanvas = cv;
+                invalidateGlass();
+                if (smallDirty) kick();
+            });
+        });
+        return true;
     }
 
     @Override
