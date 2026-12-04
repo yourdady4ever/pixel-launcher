@@ -311,12 +311,22 @@ class Backdrop extends View implements SensorEventListener {
         }
     }
 
+    /**
+     * Compás común de todo lo que se anima solo en inicio (fondo, pez): los milisegundos hasta el siguiente
+     * múltiplo de «period» en un reloj compartido. Así todos caen en el mismo cuadro y la pantalla se
+     * redibuja la mitad de veces con la misma animación (menos batería y menos trabajo para la gráfica).
+     */
+    static long beat(long period) {
+        long d = period - android.os.SystemClock.uptimeMillis() % period;
+        return d < period / 3 ? d + period : d;
+    }
+
     private void schedule() {
         if (ticking) return;
         ticking = true;
-        // 30 cuadros por segundo le sobran a un fondo que se mueve despacio y dejan libre a la gráfica
-        // para lo que sí tocas (antes iba a 60 y competía con las animaciones de inicio)
-        postOnAnimationDelayed(tick, MainActivity.idle() ? 55 : smooth && !eco ? 30 : 46);
+        // 30 cuadros por segundo le sobran a un fondo que se mueve despacio (15 si no tocas nada), y van al
+        // mismo compás que el pez: los dos se pintan en el mismo cuadro en vez de pedir cada uno el suyo
+        postOnAnimationDelayed(tick, beat(MainActivity.idle() || !smooth || eco ? 66 : 33));
     }
 
     private boolean needsFrames() {

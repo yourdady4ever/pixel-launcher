@@ -2677,7 +2677,7 @@ final class Gadgets {
             if (started && seen) {
                 removeCallbacks(frame);
                 if (still) postDelayed(frame, 1000);
-                else postOnAnimationDelayed(frame, MainActivity.idle() ? 64 : slow || PezTalk.battery() >= 0 && PezTalk.battery() < 20 ? 30 : 22);
+                else postOnAnimationDelayed(frame, Backdrop.beat(MainActivity.idle() || slow || PezTalk.battery() >= 0 && PezTalk.battery() < 20 ? 66 : 33));
             } else {
                 removeCallbacks(frame);
             }
