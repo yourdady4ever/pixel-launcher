@@ -829,6 +829,7 @@ final class Gadgets {
         private TextView title, artist;
         private ImageView play;
         private Progress bar;
+        private View controlsRow;
         private final Runnable progress = new Runnable() {
             @Override
             public void run() {
@@ -874,6 +875,7 @@ final class Gadgets {
             });
             LinearLayout controls = row();
             controls.setGravity(Gravity.CENTER);
+            controlsRow = controls;
             if (item.w >= 2) controls.addView(Widgets.iconButton(act, Widgets.PREV, 40, 10, v -> {
                 tapSound(v);
                 Media.previous();
@@ -937,6 +939,9 @@ final class Gadgets {
             boolean active = Media.active();
             title.setText(active ? Media.title() : "Nada sonando");
             artist.setText(active ? Media.artist() : "Toca para abrir tu música");
+            // Sin nada sonando, los botones no hacen nada: se esconden y la tarjeta queda limpia
+            if (controlsRow != null) controlsRow.setVisibility(active ? VISIBLE : GONE);
+            if (bar != null) bar.setVisibility(active ? VISIBLE : GONE);
             art.set(active ? Media.art() : null, active && Media.playing() && started);
             play.setImageDrawable(Icons.of(Media.playing() ? Widgets.PAUSE : Widgets.PLAY));
             removeCallbacks(progress);

@@ -872,11 +872,16 @@ class Drawer extends FrameLayout {
     void settle(boolean open, Runnable after) {
         float h = getHeight();
         if (open) {
-            animate().translationY(0).alpha(1f).setDuration(220).setInterpolator(new DecelerateInterpolator(2.4f)).withEndAction(after).start();
+            animate().translationY(0).alpha(1f).scaleX(1f).scaleY(1f).translationX(0f)
+                    .setDuration(220).setInterpolator(new DecelerateInterpolator(2.4f)).withEndAction(after).start();
         } else {
             animate().translationY(h * 0.45f).alpha(0f).setDuration(180).setInterpolator(new DecelerateInterpolator(1.4f))
                     .withEndAction(() -> {
                         setVisibility(GONE);
+                        // Por si se cerró con el gesto atrás (que lo encoge y lo mueve de lado)
+                        setScaleX(1f);
+                        setScaleY(1f);
+                        setTranslationX(0f);
                         reset();
                         if (after != null) after.run();
                     }).start();

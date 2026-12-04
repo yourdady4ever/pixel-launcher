@@ -158,6 +158,8 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
         Ui.edgeToEdge(this, false);
         if (!Prefs.slotsInitialized(this)) fillDefaultSlots();
         buildUi();
+        // Android 14+: atrás con vista previa (el cajón y las hojas siguen tu dedo)
+        if (android.os.Build.VERSION.SDK_INT >= 34) BackPreview.install(this);
         // Android rehace la pantalla cuando cambian los colores del sistema (al cambiar el fondo): se vuelve a la misma página
         home.page = savedPage;
         backdrop.useCurrent();
@@ -616,6 +618,11 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
 
     @Override
     public void onBackPressed() {
+        handleBack();
+    }
+
+    /** Atrás: cierra lo que esté encima (hoja, panel, cajón, edición) o regresa a la primera página. */
+    void handleBack() {
         if (Sheet.dismissTop(this)) return;
         if (overlay.getVisibility() == View.VISIBLE) closeOverlay();
         else if (drawerOpen) closeDrawer();
@@ -1995,6 +2002,29 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
         panel.setTranslationY(-Ui.dp(this, 12));
         panel.animate().scaleX(1f).scaleY(1f).translationY(0).setDuration(420)
                 .setInterpolator(new OvershootInterpolator(1.3f)).start();
+    }
+
+    // ---------- Para el gesto atrás con vista previa (BackPreview) ----------
+
+    FrameLayout overlayLayer() {
+        return overlay;
+    }
+
+    boolean drawerShown() {
+        return drawerOpen && drawer != null && drawer.getVisibility() == View.VISIBLE;
+    }
+
+    View drawerView() {
+        return drawer;
+    }
+
+    /** Deja ver inicio detrás del cajón mientras deslizas para atrás; con -1 lo vuelve a esconder. */
+    void peekHome(float alpha) {
+        if (alpha < 0) content.animate().alpha(0f).setStartDelay(0).setDuration(200).start();
+        else {
+            content.animate().cancel();
+            content.setAlpha(alpha);
+        }
     }
 
     void closeOverlay() {

@@ -302,6 +302,13 @@ final class Sheet {
         return content.findViewWithTag(TAG) != null;
     }
 
+    /** La hoja de hasta arriba (su capa: el oscurecido y la tarjeta), o null si no hay ninguna. */
+    static ViewGroup top(Activity a) {
+        ViewGroup content = a.findViewById(android.R.id.content);
+        View v = content.findViewWithTag(TAG);
+        return v instanceof ViewGroup ? (ViewGroup) v : null;
+    }
+
     static boolean dismissTop(Activity a) {
         if (!isOpen(a)) return false;
         dismiss(a, null);
