@@ -255,6 +255,7 @@ class HomeView extends FrameLayout {
             return null;
         }
         views.put(it.id, v);
+        v.setDefaultFocusHighlightEnabled(false);
         ensureGrids();
         while (grids.size() <= it.page) {
             model.pages = Math.max(model.pages, it.page + 1);

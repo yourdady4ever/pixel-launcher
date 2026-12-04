@@ -47,6 +47,7 @@ class Backdrop extends View implements SensorEventListener {
     private Bitmap small;
     private Canvas smallCanvas;
     private final WaveShader waves = new WaveShader();
+    private long smallAt;
     private final Paint grainPaint = new Paint();
     private final Paint vignettePaint = new Paint();
     private long fadeStart = 0;
@@ -339,7 +340,11 @@ class Backdrop extends View implements SensorEventListener {
         px = npx;
         py = npy;
         boolean fading = previous != null;
-        if (moving || fading || shifted || smallDirty) {
+        // La imagen borrosa que usan los paneles de vidrio cambia muy despacio: basta rehacerla 10 veces
+        // por segundo (antes en cada cuadro, y era lo que más ocupaba al hilo principal con inicio a la vista)
+        long nowMs = android.os.SystemClock.uptimeMillis();
+        if (fading || smallDirty || ((moving || shifted) && nowMs - smallAt >= 100)) {
+            smallAt = nowMs;
             renderSmall();
             smallDirty = false;
             Iterator<WeakReference<View>> it = glass.iterator();
