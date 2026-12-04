@@ -27,12 +27,40 @@ public class NotifService extends NotificationListenerService {
     public void onNotificationPosted(StatusBarNotification sbn) {
         Media.notificationsChanged();
         notable(sbn);
+        lights(sbn);
         // Aviso de racha de Duolingo: el pez te lo recuerda. Solo se guarda la hora, no el texto
         if ("com.duolingo".equals(sbn.getPackageName())) {
             android.os.Bundle x = sbn.getNotification().extras;
             String t = (String.valueOf(x.getCharSequence(android.app.Notification.EXTRA_TITLE)) + " "
                     + x.getCharSequence(android.app.Notification.EXTRA_TEXT)).toLowerCase(java.util.Locale.ROOT);
             if (t.contains("racha") || t.contains("streak")) PezTalk.duoAlertAt = System.currentTimeMillis();
+        }
+    }
+
+    /** Luces HiLight (Pixel 11 Pro): llamada entrante o mensaje nuevo. Solo se mira la categoría, nunca el contenido. */
+    private void lights(StatusBarNotification sbn) {
+        try {
+            if (!HiLight.supported() || getPackageName().equals(sbn.getPackageName()) || dndOn(this)) return;
+            android.app.Notification n = sbn.getNotification();
+            if ((n.flags & android.app.Notification.FLAG_GROUP_SUMMARY) != 0) return;
+            if (android.app.Notification.CATEGORY_CALL.equals(n.category)) {
+                // 1 = entrante, 2 = en curso (CallStyle, Android 12+). Sin ese dato, entrante es la que trae pantalla completa
+                int type = n.extras.getInt("android.callType", 0);
+                boolean incoming = type == 1 || (type == 0 && n.fullScreenIntent != null);
+                if (incoming) HiLight.callStart(this, sbn.getKey());
+                else HiLight.callStop(sbn.getKey());
+                return;
+            }
+            if (sbn.isOngoing()) return;
+            if (android.app.Notification.CATEGORY_MESSAGE.equals(n.category)) {
+                // Los avisos silenciosos (sin sonido ni ventana) no prenden nada
+                Ranking r = new Ranking();
+                RankingMap map = getCurrentRanking();
+                if (map != null && map.getRanking(sbn.getKey(), r) && r.getImportance() < NotificationManager.IMPORTANCE_DEFAULT) return;
+                HiLight.message(this);
+            }
+        } catch (Exception ignored) {
+            // un aviso raro no debe tumbar el servicio
         }
     }
 
@@ -60,6 +88,7 @@ public class NotifService extends NotificationListenerService {
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
         Media.notificationsChanged();
+        HiLight.callStop(sbn.getKey());
     }
 
     @Override

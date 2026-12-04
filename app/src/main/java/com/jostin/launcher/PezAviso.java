@@ -72,8 +72,6 @@ final class PezAviso {
                 .setAutoCancel(true)
                 .build();
         nm.notify(77, n);
-        // En el Pixel 11 Pro el aro HiLight respira con el aviso: naranja si tiene hambre, azul si está triste
-        HiLight.pulse(c, food < 15 ? 0xFFFF8A1E : 0xFF3D8BFF, 3);
         Prefs.sp(c).edit().putLong("pez_notif_at", now).apply();
     }
 }

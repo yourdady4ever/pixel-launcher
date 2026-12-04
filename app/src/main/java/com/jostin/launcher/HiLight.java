@@ -10,6 +10,8 @@ import java.util.concurrent.Executors;
 
 /**
  * Las luces HiLight del Pixel 11 Pro (el aro junto al flash), manejadas con Shizuku.
+ * Se prenden con llamadas entrantes (respiran mientras suena), con mensajes (dos respiros) y al empezar
+ * y terminar el modo estudio. Los avisos del pez ya no las usan.
  * Android no da una API pública, pero su servicio de luces deja abrir una sesión a quien corre como «shell».
  * La sesión está amarrada a TOKEN, que vive en Jostin: si Jostin se cierra, Android apaga las luces solo.
  * Siempre se apagan al terminar cada efecto; nunca se quedan prendidas.
@@ -36,6 +38,65 @@ final class HiLight {
 
     static void setEnabled(Context c, boolean on) {
         Prefs.sp(c).edit().putBoolean(PREF, on).apply();
+    }
+
+    static boolean calls(Context c) {
+        return Prefs.sp(c).getBoolean("hilight_calls", true);
+    }
+
+    static void setCalls(Context c, boolean on) {
+        Prefs.sp(c).edit().putBoolean("hilight_calls", on).apply();
+    }
+
+    static boolean messages(Context c) {
+        return Prefs.sp(c).getBoolean("hilight_msgs", true);
+    }
+
+    static void setMessages(Context c, boolean on) {
+        Prefs.sp(c).edit().putBoolean("hilight_msgs", on).apply();
+    }
+
+    private static volatile String ringKey;
+    private static long lastMsg;
+
+    /** Llamada entrante: el aro respira en verde hasta que contestas, cuelgas o pasan 40 s. */
+    static void callStart(Context c, String key) {
+        if (!ready(c) || !calls(c) || key == null || key.equals(ringKey)) return;
+        ringKey = key;
+        Context app = c.getApplicationContext();
+        BG.execute(() -> {
+            busy = true;
+            try {
+                int[] cols = new int[N];
+                long end = System.currentTimeMillis() + 40_000;
+                while (key.equals(ringKey) && System.currentTimeMillis() < end) {
+                    for (int k = 0; k <= 12 && key.equals(ringKey); k++) {
+                        float f = k <= 6 ? k / 6f : (12 - k) / 6f;
+                        java.util.Arrays.fill(cols, scale(0xFF30FF70, 0.1f + 0.9f * f));
+                        if (!set(app, cols)) return;
+                        nap(90);
+                    }
+                }
+            } finally {
+                off(app);
+                busy = false;
+                if (key.equals(ringKey)) ringKey = null;
+            }
+        });
+    }
+
+    /** La llamada dejó de sonar (contestaste, colgaste o se quitó el aviso). */
+    static void callStop(String key) {
+        if (key != null && key.equals(ringKey)) ringKey = null;
+    }
+
+    /** Mensaje nuevo: dos respiros en el color de acento. Como mucho uno cada 15 s, para no parpadear en un chat activo. */
+    static void message(Context c) {
+        if (!messages(c) || ringKey != null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastMsg < 15_000) return;
+        lastMsg = now;
+        pulse(c, Theme.accent, 2);
     }
 
     static boolean ready(Context c) {

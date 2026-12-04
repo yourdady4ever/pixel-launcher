@@ -203,9 +203,11 @@ final class AndroidStudio {
     static void hiLight(Activity a, Studio.Host h, LinearLayout col) {
         if (!HiLight.supported()) return;
         col.addView(Ctl.section(a, "Luces HiLight"));
-        col.addView(note(a, "El aro de luces de atrás respira cuando tu pez tiene hambre o está triste, y marca cuando empiezas y terminas de estudiar. "
-                + "Necesita Shizuku listo. Siempre se apagan solas."));
+        col.addView(note(a, "El aro de luces de atrás se prende con llamadas y mensajes, y marca cuando empiezas y terminas de estudiar. Necesita Shizuku listo y el acceso a notificaciones. "
+                + "Solo se mira si el aviso es llamada o mensaje, nunca lo que dice. Con «No molestar» no se prenden, y siempre se apagan solas."));
         col.addView(Ctl.toggle(a, "Usar las luces HiLight", null, HiLight.enabled(a), on -> HiLight.setEnabled(a, on)));
+        col.addView(Ctl.toggle(a, "Con llamadas", "Respira en verde mientras suena.", HiLight.calls(a), on -> HiLight.setCalls(a, on)));
+        col.addView(Ctl.toggle(a, "Con mensajes", "Dos respiros en tu color de acento.", HiLight.messages(a), on -> HiLight.setMessages(a, on)));
         col.addView(Ctl.action(a, Icons.SPARK, "Probar las luces", "Una vuelta", v -> {
             if (!HiLight.ready(a)) {
                 Sheet.pill(a, h.backdrop(), Shizu.listo(a) ? "Primero prende «Usar las luces HiLight»" : "Falta Shizuku listo");
