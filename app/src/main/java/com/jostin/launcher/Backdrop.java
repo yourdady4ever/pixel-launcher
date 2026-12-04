@@ -46,6 +46,7 @@ class Backdrop extends View implements SensorEventListener {
     private Particles particles;
     private Bitmap small;
     private Canvas smallCanvas;
+    private final WaveShader waves = new WaveShader();
     private final Paint grainPaint = new Paint();
     private final Paint vignettePaint = new Paint();
     private long fadeStart = 0;
@@ -452,9 +453,16 @@ class Backdrop extends View implements SensorEventListener {
         int w = getWidth(), h = getHeight();
         if (w == 0) return;
         if (scene.w == 0) sizeScenes();
+        float f = fade();
+        // 2.0: las olas completas en un solo shader (Android 13+). Si no se puede, sigue el dibujo de siempre
+        if (previous == null && scene instanceof Scenes.Waves
+                && waves.draw(canvas, w, h, scene.w, scene.h, -(scene.w - w) / 2f + px + pageX, -(scene.h - h) / 2f + py,
+                t, totalDim(), ((Scenes.Waves) scene).day)) {
+            if (particles != null && animOn()) particles.draw(canvas, t);
+            return;
+        }
         canvas.save();
         canvas.translate(-(scene.w - w) / 2f + px + pageX, -(scene.h - h) / 2f + py);
-        float f = fade();
         if (previous != null && f < 1f) {
             previous.draw(canvas, t);
             int s = canvas.saveLayerAlpha(0, 0, scene.w, scene.h, (int) (255 * f));

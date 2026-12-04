@@ -80,7 +80,7 @@ final class Scenes {
     // ==================== Olas ====================
 
     static final class Waves extends Scene {
-        private final boolean day;
+        final boolean day;
         private final Paint crest = new Paint(Paint.ANTI_ALIAS_FLAG);
         private LinearGradient sky;
         private final LinearGradient[] fills = new LinearGradient[LAYERS];
