@@ -197,13 +197,23 @@ final class IconEngine {
         return d;
     }
 
+    /** Sube cada vez que cambia algún ícono (propio, paquete o app actualizada): así se sabe si hay que volver a pedirlo. */
+    static volatile int version;
+
+    /** Lo que define cómo se ve el ícono de «pkg» hoy. Si no cambió, el que ya está puesto sirve. */
+    static String key(Context c, String pkg) {
+        return pkg + '|' + Prefs.iconStyle(c) + '|' + Prefs.iconShape(c) + '|' + Prefs.iconPack(c) + '|' + Theme.accent + '|' + version;
+    }
+
     static synchronized void clearCustom(Context c, String pkg) {
+        version++;
         customFile(c, pkg).delete();
         customCache.remove(pkg);
         customs = null;
     }
 
     private static synchronized void forget(String pkg) {
+        version++;
         customCache.remove(pkg);
         customs = null;
     }
@@ -329,6 +339,7 @@ final class IconEngine {
         }
 
         static synchronized void reset() {
+            version++;
             loaded = null;
             map = null;
             res = null;

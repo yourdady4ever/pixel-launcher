@@ -70,6 +70,8 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
     private final ImageView[] dockIcons = new ImageView[Prefs.SLOTS];
     private final View[] dockBadges = new View[Prefs.SLOTS];
     private final String[] dockShown = new String[Prefs.SLOTS];
+    /** Qué ícono tiene puesto cada lugar del dock: si sigue igual no se vuelve a pedir a Android al regresar a inicio. */
+    private final String[] dockKey = new String[Prefs.SLOTS];
     private boolean wasStudying = false, drawerOpen = false, recovered = false;
     private int insetTop = 0, insetBottom = 0;
     private boolean insetsReady;
@@ -104,6 +106,8 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
             String pkg = i.getData() != null ? i.getData().getSchemeSpecificPart() : null;
             // Solo se rehace el ícono de la app que cambió, no los de todas
             if (pkg != null) Drawer.forget(pkg);
+            // La app pudo cambiar de ícono al actualizarse
+            IconEngine.version++;
             boolean replacing = i.getBooleanExtra(Intent.EXTRA_REPLACING, false);
             if (pkg != null && pkg.equals(Prefs.iconPack(MainActivity.this))) IconEngine.Pack.reset();
             if (Intent.ACTION_PACKAGE_REMOVED.equals(i.getAction()) && !replacing && pkg != null) removeApp(pkg);
@@ -578,6 +582,10 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
 
     @Override
     protected void onNewIntent(Intent intent) {
+        // ¿Ya estabas viendo inicio? Al volver de una app Android también manda este aviso, y ahí la
+        // entrada animada sobra: hacía ~1 s de cuadros a 120 Hz en cada regreso
+        boolean alreadyHome = hasWindowFocus()
+                && (intent.getFlags() & Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) != Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT;
         super.onNewIntent(intent);
         setIntent(intent);
         if (Pins.pending != null) {
@@ -603,7 +611,7 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
             home.goTo(0, true);
             return;
         }
-        playEntrance();
+        if (alreadyHome) playEntrance();
     }
 
     @Override
@@ -1760,7 +1768,11 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
             }
             dockShown[i] = real ? pkg : null;
             if (real) {
-                IconEngine.bind(iv, pkg);
+                String key = IconEngine.key(this, pkg);
+                if (!key.equals(dockKey[i])) {
+                    IconEngine.bind(iv, pkg);
+                    dockKey[i] = key;
+                }
                 iv.setPadding(0, 0, 0, 0);
                 iv.setBackground(null);
                 iv.setAlpha(studying && Prefs.DISTRACTIONS.contains(pkg) ? 0.25f : suggested ? 0.8f : 1f);
@@ -1769,6 +1781,7 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
                 Icons.Line plus = Icons.of(Icons.PLUS);
                 plus.setColor(0xB3FFFFFF);
                 iv.setImageDrawable(plus);
+                dockKey[i] = null;
                 iv.setClipToOutline(false);
                 int p = Ui.dp(this, 11);
                 iv.setPadding(p, p, p, p);
