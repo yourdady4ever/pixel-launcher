@@ -38,8 +38,7 @@ final class Ctl {
     }
 
     static View chips(Context c, String[] options, Typeface[] fonts, int selected, IntListener l) {
-        HorizontalScrollView hs = new HorizontalScrollView(c);
-        hs.setHorizontalScrollBarEnabled(false);
+        HorizontalScrollView hs = slider(c);
         hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -57,6 +56,7 @@ final class Ctl {
                 Sound.play(v, Sound.TOGGLE);
                 sel[0] = k;
                 for (int j = 0; j < all.length; j++) paintChip(c, all[j], j == k);
+                reveal(hs, v, true);
                 l.on(k);
             });
             all[i] = t;
@@ -66,7 +66,29 @@ final class Ctl {
             row.addView(t, lp);
         }
         hs.addView(row);
+        // El elegido siempre a la vista (antes podía quedar cortado en la orilla, como «Íconos»)
+        if (selected >= 0 && selected < all.length) reveal(hs, all[selected], false);
         return hs;
+    }
+
+    /** Fila que se desliza de lado: sin barra y con las orillas desvanecidas, para que se note que sigue. */
+    static HorizontalScrollView slider(Context c) {
+        HorizontalScrollView hs = new HorizontalScrollView(c);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setHorizontalFadingEdgeEnabled(true);
+        hs.setFadingEdgeLength(Ui.dp(c, 28));
+        return hs;
+    }
+
+    /** Desliza la fila para que «v» quede completo y, si cabe, al centro. */
+    static void reveal(HorizontalScrollView hs, View v, boolean smooth) {
+        Runnable r = () -> {
+            int x = v.getLeft() - (hs.getWidth() - v.getWidth()) / 2;
+            if (smooth) hs.smoothScrollTo(Math.max(0, x), 0);
+            else hs.scrollTo(Math.max(0, x), 0);
+        };
+        if (hs.getWidth() > 0 && v.getWidth() > 0) r.run();
+        else hs.post(r);
     }
 
     private static void paintChip(Context c, TextView t, boolean on) {
@@ -224,8 +246,7 @@ final class Ctl {
     // ---------- Colores ----------
 
     static View swatches(Context c, int[] colors, int selected, IntListener l) {
-        HorizontalScrollView hs = new HorizontalScrollView(c);
-        hs.setHorizontalScrollBarEnabled(false);
+        HorizontalScrollView hs = slider(c);
         LinearLayout row = new LinearLayout(c);
         Dot[] dots = new Dot[colors.length];
         for (int i = 0; i < colors.length; i++) {
@@ -241,6 +262,7 @@ final class Ctl {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40));
             if (i > 0) lp.leftMargin = Ui.dp(c, 8);
             row.addView(d, lp);
+            if (colors[i] == selected) reveal(hs, d, false);
         }
         hs.addView(row);
         return hs;

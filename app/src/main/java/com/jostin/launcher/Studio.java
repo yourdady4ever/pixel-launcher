@@ -259,12 +259,15 @@ final class Studio {
 
     private static void color(Activity a, Host h, LinearLayout col) {
         col.addView(Ctl.section(a, "Color de acento"));
-        col.addView(Ctl.chips(a, new String[]{"Del fondo", "Monocromo", "Elegido"}, Prefs.accentMode(a), v -> {
+        String[] modes = android.os.Build.VERSION.SDK_INT >= 31
+                ? new String[]{"Del fondo", "Monocromo", "Elegido", "De Android"} : new String[]{"Del fondo", "Monocromo", "Elegido"};
+        col.addView(Ctl.chips(a, modes, Math.min(Prefs.accentMode(a), modes.length - 1), v -> {
             Prefs.setAccentMode(a, v);
             Theme.recompute(a);
             h.applyLook();
         }));
-        TextView hint = Ui.text(a, "Con «Del fondo», cada fondo o foto pinta los botones, anillos y selecciones con su propio color.", 12, Ui.MUTED, Ui.REGULAR);
+        TextView hint = Ui.text(a, "Con «Del fondo», cada fondo o foto pinta los botones, anillos y selecciones con su propio color. "
+                + "Con «De Android», usa los mismos colores que el resto del teléfono (Material You).", 12, Ui.MUTED, Ui.REGULAR);
         hint.setLineSpacing(0, 1.2f);
         hint.setPadding(Ui.dp(a, 4), Ui.dp(a, 10), 0, Ui.dp(a, 4));
         col.addView(hint);

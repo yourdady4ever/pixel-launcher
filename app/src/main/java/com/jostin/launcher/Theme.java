@@ -34,7 +34,7 @@ final class Theme {
 
     static void recompute(Context c) {
         int mode = Prefs.accentMode(c);
-        int base = mode == 0 ? wallAccent : mode == 1 ? 0xFFF5F6F8 : Prefs.accentColor(c);
+        int base = mode == 0 ? wallAccent : mode == 1 ? 0xFFF5F6F8 : mode == 3 ? androidAccent(c) : Prefs.accentColor(c);
         accent = readable(base);
         onAccent = luminance(accent) > 0.45 ? Ui.INK : 0xFFFFFFFF;
 
@@ -47,6 +47,18 @@ final class Theme {
         int a = Math.round(255 * Prefs.glassOpacity(c) / 100f);
         glass = (Math.max(40, Math.min(235, a)) << 24) | rgb;
         glassStrong = (Math.max(150, Math.min(245, a + 50)) << 24) | rgb;
+    }
+
+    /** El color de acento de Android (Material You, Android 12+); antes de eso, el del fondo. */
+    static int androidAccent(Context c) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            try {
+                return c.getColor(android.R.color.system_accent1_200);
+            } catch (Exception ignored) {
+                // sin paleta del sistema
+            }
+        }
+        return wallAccent;
     }
 
     /** Aclara el color lo necesario para que se lea bien sobre vidrio oscuro. */
