@@ -67,6 +67,8 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: Jostin OS ${{ github.ref_name }}
+          # Los tags con guion (v2.0.0-beta1) salen como pre-release: ni el actualizador ni Obtainium los instalan solos
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: JostinOS.apk
 
       - name: Activar KVM para el emulador

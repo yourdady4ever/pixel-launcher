@@ -12,7 +12,8 @@ android {
         targetSdk 34
         // Con tag vX.Y.Z la versión sale del tag (código X·10000 + Y·100 + Z); sin tag, del número de compilación
         def tag = (System.getenv('JOSTIN_VERSION') ?: '').replaceFirst('^v', '')
-        def m = tag =~ /^(\d+)\.(\d+)\.(\d+)$/
+        // También acepta betas (v2.0.0-beta1): mismo código de versión que la final, nombre con el sufijo
+        def m = tag =~ /^(\d+)\.(\d+)\.(\d+)(-.+)?$/
         if (m.matches()) {
             versionCode m.group(1).toInteger() * 10000 + m.group(2).toInteger() * 100 + m.group(3).toInteger()
             versionName tag
