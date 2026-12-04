@@ -60,6 +60,15 @@ jobs:
           name: JostinOS
           path: JostinOS.apk
 
+      # Primero se publica el APK: así una captura atorada en el emulador nunca deja la versión sin salir
+      - name: Publicar versión
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Jostin OS ${{ github.ref_name }}
+          files: JostinOS.apk
+
       - name: Activar KVM para el emulador
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -70,7 +79,7 @@ jobs:
       - name: Capturas en emulador
         if: startsWith(github.ref, 'refs/tags/v')
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -81,12 +90,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash ci/shots.sh
 
-      - name: Publicar versión
+      - name: Agregar las capturas a la versión
         if: startsWith(github.ref, 'refs/tags/v')
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Jostin OS ${{ github.ref_name }}
-          files: |
-            JostinOS.apk
-            shots/*
+          files: shots/*
