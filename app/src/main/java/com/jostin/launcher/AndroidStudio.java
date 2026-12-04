@@ -211,8 +211,8 @@ final class AndroidStudio {
                 Sheet.pill(a, h.backdrop(), Shizu.listo(a) ? "Primero prende «Usar las luces HiLight»" : "Falta Shizuku listo");
                 return;
             }
-            HiLight.spin(a, Theme.accent, 3);
-            Sheet.pill(a, h.backdrop(), "Voltea tu cel para verlas");
+            HiLight.spin(a, Theme.accent, 4);
+            Sheet.pill(a, h.backdrop(), "Voltea tu cel: duran unos 5 segundos");
         }));
     }
 

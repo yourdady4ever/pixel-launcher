@@ -74,13 +74,13 @@ final class HiLight {
             try {
                 int[] cols = new int[N];
                 for (int t = 0; t < times; t++) {
-                    for (int k = 0; k <= 12; k++) {
-                        float f = k <= 6 ? k / 6f : (12 - k) / 6f;
-                        java.util.Arrays.fill(cols, scale(color, f * f));
+                    // ~1.6 s por respiro: sube a todo el brillo y baja a un resplandor (en la prueba real, 2 s tenues no se veían)
+                    for (int k = 0; k <= 16; k++) {
+                        float f = k <= 8 ? k / 8f : (16 - k) / 8f;
+                        java.util.Arrays.fill(cols, scale(color, 0.12f + 0.88f * f));
                         if (!set(app, cols)) return;
-                        nap(70);
+                        nap(100);
                     }
-                    nap(180);
                 }
             } finally {
                 off(app);
@@ -97,13 +97,17 @@ final class HiLight {
         BG.execute(() -> {
             try {
                 int[] cols = new int[N];
+                // Aro completo un segundo, para que se note que empezó
+                java.util.Arrays.fill(cols, color);
+                if (!set(app, cols)) return;
+                nap(1000);
                 for (int step = 0; step < turns * N; step++) {
                     for (int i = 0; i < N; i++) {
                         int d = Math.floorMod(step - i, N);
-                        cols[i] = d == 0 ? color : d == 1 ? scale(color, 0.45f) : d == 2 ? scale(color, 0.15f) : 0xFF000000;
+                        cols[i] = d == 0 ? color : d == 1 ? scale(color, 0.7f) : d == 2 ? scale(color, 0.4f) : d == 3 ? scale(color, 0.18f) : scale(color, 0.05f);
                     }
                     if (!set(app, cols)) return;
-                    nap(75);
+                    nap(110);
                 }
             } finally {
                 off(app);
