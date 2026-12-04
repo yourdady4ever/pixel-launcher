@@ -50,7 +50,7 @@ class Backdrop extends View implements SensorEventListener {
     // turna con «small». Así el hilo principal ya no pierde 3–6 ms cada vez que se rehace.
     private Bitmap smallBack;
     private Canvas smallBackCanvas;
-    private boolean smallBusy;
+    private boolean smallBusy, smallFresh;
     private final Object smallLock = new Object();
     private static android.os.Handler smallWorker;
     private final WaveShader waves = new WaveShader();
@@ -360,6 +360,12 @@ class Backdrop extends View implements SensorEventListener {
         // La imagen borrosa que usan los paneles de vidrio cambia muy despacio: basta rehacerla 10 veces
         // por segundo (antes en cada cuadro, y era lo que más ocupaba al hilo principal con inicio a la vista)
         long nowMs = android.os.SystemClock.uptimeMillis();
+        // La imagen nueva que dejó el otro hilo se estrena en este cuadro del compás (no en uno aparte).
+        // Va antes de pedir la siguiente: así ningún panel sigue usando la imagen que se va a repintar.
+        if (smallFresh) {
+            smallFresh = false;
+            invalidateGlass();
+        }
         if ((fading || smallDirty || ((moving || shifted) && nowMs - smallAt >= 100)) && renderSmallLater()) {
             smallAt = nowMs;
             smallDirty = false;
@@ -501,7 +507,9 @@ class Backdrop extends View implements SensorEventListener {
                 smallBackCanvas = smallCanvas;
                 small = dst;
                 smallCanvas = cv;
-                invalidateGlass();
+                // Si viene otro cuadro del compás, ahí se estrena; si el fondo está quieto, ya
+                if (ticking) smallFresh = true;
+                else invalidateGlass();
                 if (smallDirty) kick();
             });
         });
