@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JostinOS 3</string>
+    <string name="dots_label">Puntos de JostinOS 3</string>
+    <string name="lock_label">Bloqueo de JostinOS 3</string>
+    <string name="lock_desc">Apaga la pantalla cuando das doble toque en un hueco del inicio. No lee nada de lo que hay en tu pantalla.</string>
+</resources>

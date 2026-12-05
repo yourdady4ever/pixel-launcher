@@ -44,7 +44,7 @@ jobs:
           JOSTIN_STORE_PASSWORD: ${{ secrets.JOSTIN_STORE_PASSWORD }}
           JOSTIN_KEY_ALIAS: ${{ secrets.JOSTIN_KEY_ALIAS }}
           JOSTIN_KEY_PASSWORD: ${{ secrets.JOSTIN_KEY_PASSWORD }}
-        run: JOSTIN_KEYSTORE_FILE="$RUNNER_TEMP/release.p12" gradle assembleRelease --no-daemon --stacktrace
+        run: JOSTIN_KEYSTORE_FILE="$RUNNER_TEMP/release.p12" gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Borrar la llave del equipo de GitHub
         if: always()

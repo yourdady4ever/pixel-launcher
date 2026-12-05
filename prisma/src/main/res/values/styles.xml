@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="prisma_base">#FF060A19</color>
+    <color name="prisma_accent">#FF7CE7FF</color>
+
+    <style name="Prisma" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/prisma_base</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">@color/prisma_accent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+
+    <style name="Prisma.Ajustes" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/prisma_base</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">@color/prisma_accent</item>
+    </style>
+</resources>

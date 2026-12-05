@@ -1,0 +1,92 @@
+name: JostinOS 3 · Prisma
+
+# App aparte (com.jostin.prisma). Tag prisma-vX.Y.Z: APK firmado y release que NO se marca como "latest",
+# así el actualizador de JostinOS 2.x y Obtainium nunca la confunden con una actualización de la 2.x.
+on:
+  push:
+    tags: [ 'prisma-v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Preparar la llave de firma
+        env:
+          JOSTIN_KEYSTORE_B64: ${{ secrets.JOSTIN_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$JOSTIN_KEYSTORE_B64" ]; then echo "::error::Faltan los secretos de firma (JOSTIN_KEYSTORE_B64)"; exit 1; fi
+          echo "$JOSTIN_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+
+      - name: Compilar release firmado
+        env:
+          JOSTIN_VERSION: ${{ github.ref_name }}
+          JOSTIN_STORE_PASSWORD: ${{ secrets.JOSTIN_STORE_PASSWORD }}
+          JOSTIN_KEY_ALIAS: ${{ secrets.JOSTIN_KEY_ALIAS }}
+          JOSTIN_KEY_PASSWORD: ${{ secrets.JOSTIN_KEY_PASSWORD }}
+        run: JOSTIN_KEYSTORE_FILE="$RUNNER_TEMP/release.p12" gradle :prisma:assembleRelease --no-daemon --stacktrace
+
+      - name: Borrar la llave del equipo de GitHub
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
+
+      - name: Renombrar APK
+        run: cp prisma/build/outputs/apk/release/prisma-release.apk JostinOS3.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JostinOS3
+          path: JostinOS3.apk
+
+      - name: Publicar versión
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: JostinOS 3 · Prisma ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, 'beta') }}
+          make_latest: false
+          files: JostinOS3.apk
+          body: |
+            JostinOS 3 · Prisma — app aparte (com.jostin.prisma): se instala junto a JostinOS 2.x sin reemplazarla.
+            Para usarla: abre «JostinOS 3» y toca «Hacer JostinOS 3 tu inicio».
+
+      - name: Activar KVM para el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Capturas en emulador
+        continue-on-error: true
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash ci/shots3.sh
+
+      - name: Agregar las capturas a la versión
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          make_latest: false
+          files: shots3/*

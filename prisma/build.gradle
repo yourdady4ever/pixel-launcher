@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application'
+}
+
+// JostinOS 3 · Prisma: app aparte (otro paquete), se instala junto a la 2.x sin reemplazarla.
+android {
+    namespace 'com.jostin.prisma'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.jostin.prisma'
+        minSdk 26
+        targetSdk 34
+        // Tag prisma-vX.Y.Z → código X·10000 + Y·100 + Z
+        def tag = (System.getenv('JOSTIN_VERSION') ?: '').replaceFirst('^(prisma-)?v', '')
+        def m = tag =~ /^(\d+)\.(\d+)\.(\d+)(-.+)?$/
+        if (m.matches()) {
+            versionCode m.group(1).toInteger() * 10000 + m.group(2).toInteger() * 100 + m.group(3).toInteger()
+            versionName tag
+        } else {
+            versionCode 30000
+            versionName '3.0.0-dev'
+        }
+    }
+
+    def ks = System.getenv('JOSTIN_KEYSTORE_FILE')
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storeType 'PKCS12'
+                storePassword System.getenv('JOSTIN_STORE_PASSWORD')
+                keyAlias System.getenv('JOSTIN_KEY_ALIAS')
+                keyPassword System.getenv('JOSTIN_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // R8: APK más chico y código optimizado
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (ks) signingConfig signingConfigs.release
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
