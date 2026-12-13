@@ -509,6 +509,11 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
         startGen++;
         // Un atajo o widget que otra app pidió poner en inicio
         if (Pins.pending != null) handler.post(this::consumePin);
+        // La zona privada pidió su acceso en inicio
+        if (PrivateZone.pinRequested) {
+            PrivateZone.pinRequested = false;
+            handler.post(this::pinPrivate);
+        }
         // Lo que hace falta para pintar el primer cuadro va ya; lo demás se reparte en los siguientes
         // instantes para que volver a inicio no se trabe (antes todo junto tardaba ~50–70 ms).
         SystemWall.setVisible(this, true);
@@ -1112,6 +1117,9 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
             case "ajustes":
                 startSafe(new Intent(Settings.ACTION_SETTINGS), null);
                 break;
+            case "privado":
+                PrivateZone.open(this);
+                break;
             default:
                 break;
         }
@@ -1209,6 +1217,23 @@ public class MainActivity extends Activity implements Studio.Host, Drawer.Host, 
     void pickIcon(String pkg) {
         pendingPkg = pkg;
         pickImage(REQ_ICON);
+    }
+
+    /** ¿Ya hay en inicio un atajo al espacio privado? */
+    boolean hasPrivateAccess() {
+        if (home == null) return true;
+        for (HomeModel.Item it : home.model.items) {
+            if (it.type.equals("atajo") && it.str("action", "").equals("privado")) return true;
+        }
+        return false;
+    }
+
+    /** Un atajo de 2×1 al espacio privado donde quepa; bloqueado solo enseña el candado. */
+    private void pinPrivate() {
+        if (hasPrivateAccess()) return;
+        HomeModel.Item it = home.place("atajo", 2, 1, x -> x.put("action", "privado"));
+        Sheet.pill(this, backdrop, it == null ? "Ya no hay espacio. Quita algo o agrega una página."
+                : "Listo: tu acceso al espacio privado está en tu inicio");
     }
 
     void chooseShortcut(HomeModel.Item it) {

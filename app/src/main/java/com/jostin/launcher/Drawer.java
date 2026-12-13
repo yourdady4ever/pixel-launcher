@@ -243,7 +243,8 @@ class Drawer extends FrameLayout {
     private final View privBox, privScroll;
     private final LinearLayout privApps;
     private final TextView privText;
-    private boolean hasPrivate = false, privLocked = true;
+    private final View privGear;
+    private boolean hasPrivate = false, privLocked = true, privHide = false;
     private final Adapter adapter = new Adapter();
     private final GridView grid;
     private final EditText search;
@@ -401,10 +402,36 @@ class Drawer extends FrameLayout {
         ph.addView(pt, ptl);
         privText = Ui.text(a, "", 14, Ui.MUTED, Ui.REGULAR);
         ph.addView(privText);
+        // Engrane: los ajustes del espacio (su bloqueo, bloquear solo al apagar la pantalla, borrarlo)
+        ImageView pg = new ImageView(a);
+        Icons.Line gear = Icons.of(Icons.GEAR);
+        gear.setColor(0xB3FFFFFF);
+        pg.setImageDrawable(gear);
+        int gp = Ui.dp(a, 8);
+        pg.setPadding(gp, gp, gp, gp);
+        LinearLayout.LayoutParams pgl = new LinearLayout.LayoutParams(Ui.dp(a, 36), Ui.dp(a, 36));
+        pgl.leftMargin = Ui.dp(a, 6);
+        ph.addView(pg, pgl);
+        Ui.pressable(pg, 0.85f);
+        pg.setOnClickListener(v -> {
+            Sound.play(v, Sound.TAP);
+            openPrivateSettings();
+        });
+        privGear = pg;
         Ui.pressable(ph, 0.97f);
+        // Tocar la sección lleva a la zona privada (ahí se desbloquea); «Bloquear» la cierra desde aquí
         ph.setOnClickListener(v -> {
-            Sound.play(v, Sound.TOGGLE);
-            setPrivateLocked(!privLocked);
+            Sound.play(v, Sound.OPEN);
+            PrivateZone.open(act);
+        });
+        privText.setOnClickListener(v -> {
+            if (hasPrivate && !privLocked) {
+                Sound.play(v, Sound.TOGGLE);
+                setPrivateLocked(true);
+            } else {
+                Sound.play(v, Sound.OPEN);
+                PrivateZone.open(act);
+            }
         });
         pb.addView(ph, new LinearLayout.LayoutParams(-1, -2));
         android.widget.HorizontalScrollView ps = new android.widget.HorizontalScrollView(a);
@@ -504,6 +531,7 @@ class Drawer extends FrameLayout {
             UserHandle space = pick ? null : WorkApps.privateSpace(act);
             hasPrivate = space != null;
             privLocked = !hasPrivate || WorkApps.locked(act, space);
+            privHide = hasPrivate && WorkApps.hideWhenLocked(act);
             if (!privLocked) priv.addAll(privateCache);
             fillPrivate();
             filter(animate);
@@ -511,10 +539,44 @@ class Drawer extends FrameLayout {
     }
 
     private void fillPrivate() {
-        privText.setText(privLocked ? "Desbloquear" : "Bloquear");
+        privText.setText(!hasPrivate ? "Crear" : privLocked ? "Abrir" : "Bloquear");
+        privGear.setVisibility(hasPrivate && !privLocked ? VISIBLE : GONE);
         privApps.removeAllViews();
         for (App x : priv) privApps.addView(appCell(x, 0xE6FFFFFF), new LinearLayout.LayoutParams(Ui.dp(act, 76), -2));
-        privScroll.setVisibility(priv.isEmpty() ? GONE : VISIBLE);
+        if (hasPrivate && !privLocked) privApps.addView(installCell(), new LinearLayout.LayoutParams(Ui.dp(act, 76), -2));
+        privScroll.setVisibility(hasPrivate && !privLocked ? VISIBLE : GONE);
+    }
+
+    /** «Instalar»: abre Play Store dentro del espacio; lo que bajes ahí es otra copia, con otra cuenta. */
+    private LinearLayout installCell() {
+        LinearLayout cell = new LinearLayout(act);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView icon = new ImageView(act);
+        Icons.Line plus = Icons.of(Icons.PLUS);
+        plus.setColor(0xB3FFFFFF);
+        icon.setImageDrawable(plus);
+        int p = Ui.dp(act, 16);
+        icon.setPadding(p, p, p, p);
+        icon.setBackground(Ui.outline(act, 0x0FFFFFFF, 0x33FFFFFF, 28));
+        cell.addView(icon, new LinearLayout.LayoutParams(Ui.dp(act, 56), Ui.dp(act, 56)));
+        TextView label = Ui.text(act, "Instalar", 12, 0xE6FFFFFF, Ui.MEDIUM);
+        label.setGravity(Gravity.CENTER);
+        label.setMaxLines(1);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(act, 8);
+        cell.addView(label, lp);
+        Ui.pressable(cell, 0.9f);
+        cell.setOnClickListener(v -> {
+            Sound.play(v, Sound.TAP);
+            if (!WorkApps.installPrivate(act)) Sheet.pill(act, backdrop, "No encontré la tienda del espacio privado");
+        });
+        return cell;
+    }
+
+    /** Crear el espacio o cambiar sus ajustes: es pantalla de Android y pide tu bloqueo, no el de Jostin. */
+    private void openPrivateSettings() {
+        if (!WorkApps.openPrivateSettings(act)) Sheet.pill(act, backdrop, "Ábrelo desde Ajustes › Seguridad y privacidad › Espacio privado");
     }
 
     /** Para desbloquear, Android pide tu huella o PIN; MainActivity recarga cuando cambia. */
@@ -573,9 +635,12 @@ class Drawer extends FrameLayout {
             });
         }
         fillExtras(q, search.getText().toString().trim());
-        // Espacio privado: bloqueado no se ve; para abrirlo se busca "privado", como en Pixel
+        // Espacio privado: arriba del cajón, bloqueado solo con su candado. Si en Ajustes pediste ocultarlo
+        // bloqueado, solo sale al buscar "privado", como en Pixel. Sin espacio, buscarlo ofrece crearlo
         boolean askPrivate = q.contains("privad") || q.contains("private");
-        boolean showPrivate = hasPrivate && !workTab && (privLocked ? askPrivate : q.isEmpty() || askPrivate);
+        boolean showPrivate = !workTab && !pick && (hasPrivate
+                ? askPrivate || (q.isEmpty() && (!privLocked || !privHide))
+                : askPrivate && WorkApps.privateSupported());
         boolean none = shown.isEmpty() && !q.isEmpty() && !showPrivate && (!all.isEmpty() || !work.isEmpty());
         boolean noWork = workTab && q.isEmpty() && work.isEmpty();
         empty.setVisibility(none || noWork ? VISIBLE : GONE);

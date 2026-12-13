@@ -1400,7 +1400,7 @@ final class Gadgets {
             {"buscar", "Buscar", "Apps y web"}, {"linterna", "Linterna", "Prender o apagar"},
             {"fondo", "Otro fondo", "Cambiar ahora"}, {"personalizar", "Personalizar", "Tu Jostin OS"},
             {"editar", "Editar inicio", "Mover y agregar"}, {"alarma", "Alarmas", "Reloj del teléfono"},
-            {"ajustes", "Ajustes", "Del teléfono"}};
+            {"ajustes", "Ajustes", "Del teléfono"}, {"privado", "Privado", "Tu otro cel"}};
 
     static Icons.Shape actionIcon(String a) {
         switch (a) {
@@ -1414,6 +1414,7 @@ final class Gadgets {
             case "editar": return Icons.SHAPES;
             case "alarma": return ANALOG;
             case "ajustes": return Icons.GEAR;
+            case "privado": return Icons.LOCK;
             default: return Icons.CALC;
         }
     }

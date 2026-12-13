@@ -125,6 +125,68 @@ final class WorkApps {
         }
     }
 
+    /** Android 15+ puede tener espacio privado (aunque todavía no lo hayas creado). */
+    static boolean privateSupported() {
+        return Build.VERSION.SDK_INT >= 35;
+    }
+
+    /** «Ocultar el espacio privado cuando está bloqueado» de Ajustes: si lo activaste, solo sale al buscar «privado». */
+    static boolean hideWhenLocked(Context c) {
+        try {
+            return android.provider.Settings.Secure.getInt(c.getContentResolver(), "hide_privatespace_entry_point", 0) == 1;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Ajustes del espacio privado: ahí se crea, se cambia su bloqueo o se borra. Android pide tu bloqueo antes. */
+    @SuppressWarnings("JavaReflectionMemberAccess")
+    static boolean openPrivateSettings(Activity a) {
+        try {
+            LauncherApps la = a.getSystemService(LauncherApps.class);
+            Object s = LauncherApps.class.getMethod("getPrivateSpaceSettingsIntent").invoke(la);
+            if (s instanceof android.content.IntentSender) {
+                a.startIntentSender((android.content.IntentSender) s, null, 0, 0, 0);
+                return true;
+            }
+        } catch (Exception ignored) {
+            // abajo va la puerta de Ajustes
+        }
+        try {
+            a.startActivity(new android.content.Intent("com.android.settings.action.OPEN_PRIVATE_SPACE_SETTINGS")
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** La tienda dentro del espacio privado: lo que instales ahí es una copia aparte (otra cuenta de Instagram, etc.). */
+    @SuppressWarnings("JavaReflectionMemberAccess")
+    static boolean installPrivate(Activity a) {
+        UserHandle u = privateSpace(a);
+        if (u == null) return false;
+        LauncherApps la = a.getSystemService(LauncherApps.class);
+        if (la == null) return false;
+        try {
+            Object s = LauncherApps.class.getMethod("getAppMarketActivityIntent", String.class, UserHandle.class).invoke(la, null, u);
+            if (s instanceof android.content.IntentSender) {
+                a.startIntentSender((android.content.IntentSender) s, null, 0, 0, 0);
+                return true;
+            }
+        } catch (Exception ignored) {
+            // abajo se abre Play Store del espacio a mano
+        }
+        try {
+            List<LauncherActivityInfo> store = la.getActivityList("com.android.vending", u);
+            if (store.isEmpty()) return false;
+            la.startMainActivity(store.get(0).getComponentName(), u, null, null);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** En pausa, las apps de trabajo no corren ni mandan avisos. */
     static boolean paused(Context c) {
         UserManager um = c.getSystemService(UserManager.class);

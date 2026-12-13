@@ -105,6 +105,13 @@
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- El espacio privado como zona propia: su fondo, su candado y sus apps -->
+        <activity
+            android:name=".PrivateZone"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="portrait" />
+
         <activity
             android:name=".PendientesActivity"
             android:exported="false"
